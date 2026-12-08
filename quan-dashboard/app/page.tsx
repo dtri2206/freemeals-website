@@ -1,27 +1,46 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import LoginForm from "@/components/LoginForm";
+import BrandMark from "@/components/BrandMark";
 
 export default async function HomePage() {
   const session = await getSession();
   if (session) redirect("/dashboard");
 
   return (
-    <>
-      <header className="bg-[var(--color-primary)] text-white px-4 py-6 text-center">
-        <div className="max-w-[420px] mx-auto">
-          <h1 className="text-2xl font-bold leading-tight">Dashboard Quán</h1>
-          <p className="mt-1 text-white/90">Chương trình Mì Sài Gòn 0đ</p>
+    <div className="login-shell">
+      {/* Ben trai (may tinh) / dai tren cung (dien thoai): cung tong navy voi sidebar dashboard. */}
+      <aside className="login-aside">
+        <div className="login-brand">
+          <BrandMark />
+          <span className="brand-text">
+            <span className="brand-name">Mì Sài Gòn 0đ</span>
+            <span className="brand-sub">Quỹ Bông Sen</span>
+          </span>
         </div>
-      </header>
 
-      <main className="flex-1 w-full max-w-[420px] mx-auto px-4 py-6">
-        <LoginForm />
+        <div className="login-hero">
+          <BrandMark className="login-lotus" />
+          <h1 className="login-hero-title">Dashboard quán</h1>
+          <p className="login-hero-text">
+            Theo dõi suất ăn trong ngày, xem thống kê và xuất báo cáo cho từng điểm bán của chương trình.
+          </p>
+        </div>
+
+        <p className="login-aside-foot">Chương trình từ thiện Mì Sài Gòn 0đ &copy; 2026</p>
+      </aside>
+
+      <main className="login-main">
+        <div className="login-panel">
+          <h2 className="login-title">Đăng nhập</h2>
+          <p className="login-sub">
+            <span className="login-sub-app">Dashboard quán · </span>
+            Dùng mã quán và mật khẩu do quỹ cấp.
+          </p>
+          <LoginForm />
+          <p className="login-help">Quên mật khẩu? Vui lòng liên hệ người phụ trách của quỹ.</p>
+        </div>
       </main>
-
-      <footer className="text-center px-4 py-4 text-sm text-[var(--color-text-muted)]">
-        Chương trình từ thiện Mì Sài Gòn 0đ &copy; 2026
-      </footer>
-    </>
+    </div>
   );
 }

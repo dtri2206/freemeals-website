@@ -1216,3 +1216,248 @@ a {
     print-color-adjust: exact;
   }
 }
+
+/* ==== Trang dang nhap (login): chia doi (may tinh) / dai navy + form (dien thoai) ==== */
+.login-shell {
+  display: grid;
+  grid-template-columns: minmax(360px, 5fr) 7fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  background: #fff;
+}
+.login-aside {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px 40px;
+  color: #fff;
+  background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
+}
+/* Quang sang mo phia duoi, giong hero-band trong dashboard. */
+.login-aside::after {
+  content: "";
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -45%;
+  height: 80%;
+  background: radial-gradient(closest-side, rgba(59, 158, 255, 0.35), transparent);
+  pointer-events: none;
+}
+.login-aside > * {
+  position: relative;
+  z-index: 1;
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.login-brand .brand-name {
+  color: #fff;
+}
+.login-hero {
+  max-width: 400px;
+}
+.login-lotus {
+  width: 168px;
+  height: 95px;
+  margin-bottom: 28px;
+  filter: drop-shadow(0 0 24px rgba(120, 193, 230, 0.5));
+}
+.login-hero-title {
+  font-size: 34px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.login-hero-text {
+  margin-top: 12px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.78);
+  text-wrap: pretty;
+}
+.login-aside-foot {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.login-main {
+  position: relative;
+  z-index: 1; /* form (dien thoai) de len dai navy, khong bi dai navy che */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: var(--background);
+}
+.login-panel {
+  width: 100%;
+  max-width: 400px;
+}
+.login-title {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.login-sub {
+  margin-top: 6px;
+  margin-bottom: 28px;
+  font-size: 15px;
+  color: #5b6472;
+}
+.login-form {
+  display: flex;
+  flex-direction: column;
+}
+.login-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.login-input {
+  width: 100%;
+  height: 54px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 17px;
+  color: var(--ink);
+  background: #fff;
+  border: 1.5px solid #d3dbe6;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.login-input::placeholder {
+  color: #9aa4b2;
+}
+.login-input:hover {
+  border-color: #b4c0d0;
+}
+.login-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px rgba(21, 101, 192, 0.14);
+}
+.login-input[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+.login-pass {
+  position: relative;
+}
+.login-pass .login-input {
+  padding-right: 56px;
+}
+.login-eye {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: #6b7686;
+  cursor: pointer;
+}
+.login-eye:hover {
+  background: #eef3fa;
+  color: var(--color-primary);
+}
+.login-eye:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.login-error {
+  margin: -4px 0 16px;
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #8e1c1c;
+  background: #fdecec;
+  border: 1px solid #f5c2c2;
+  border-radius: 10px;
+}
+.login-submit {
+  height: 54px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1a6fd0 0%, #1565c0 100%);
+  box-shadow: 0 10px 24px -12px rgba(21, 101, 192, 0.8);
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+.login-submit:hover {
+  background: linear-gradient(180deg, #1565c0 0%, #0d47a1 100%);
+}
+.login-submit:active {
+  transform: translateY(1px);
+}
+.login-submit:focus-visible {
+  outline: 3px solid rgba(21, 101, 192, 0.35);
+  outline-offset: 2px;
+}
+.login-submit:disabled {
+  cursor: wait;
+  opacity: 0.75;
+}
+.login-sub-app {
+  display: none;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+.login-help {
+  margin-top: 20px;
+  font-size: 13.5px;
+  color: #6b7686;
+  text-align: center;
+}
+
+@media (max-width: 860px) {
+  .login-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .login-aside {
+    padding: 20px 20px 52px;
+  }
+  /* Dien thoai: dai navy chi giu logo; "Dashboard quan" chuyen xuong phu de cua form. */
+  .login-hero,
+  .login-aside-foot {
+    display: none;
+  }
+  .login-sub-app {
+    display: inline;
+  }
+  .login-main {
+    align-items: flex-start;
+    padding: 0 16px 32px;
+  }
+  /* Form noi len, de mot phan len dai navy. */
+  .login-panel {
+    margin-top: -32px;
+    padding: 26px 20px 22px;
+    background: #fff;
+    border-radius: 18px;
+    box-shadow: 0 18px 40px -24px rgba(10, 42, 86, 0.45);
+  }
+}
