@@ -67,33 +67,25 @@ export default function CasualMealsCard({
   if (!rows || rows.length === 0) return null;
 
   return (
-    <div className="bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] mt-4">
-      <div className="px-4 py-3 border-b border-[var(--color-border)]">
-        <h3 className="font-bold">Suất ăn vãng lai — khách mới đăng ký</h3>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          Chương trình khuyến mãi đăng ký, {rows.length} suất trong 24 giờ qua
-        </p>
+    <div className="card">
+      <div className="card-top">
+        <p className="card-title">Suất ăn vãng lai — khách mới đăng ký</p>
+        <span className="card-tag mono">{rows.length} suất</span>
       </div>
-      <div className="divide-y divide-[var(--color-border)]">
-        {rows.map((row, i) => (
-          <div key={i} className="flex items-center justify-between gap-3 px-4 py-3">
-            <div>
-              <div className="font-semibold">{row.full_name}</div>
-              {row.phone && (
-                <div className="text-sm text-[var(--color-text-muted)]">{row.phone}</div>
-              )}
-              {isAdmin && row.location_name && (
-                <div className="text-xs text-[var(--color-primary)] font-semibold mt-0.5">
-                  {row.location_name}
-                </div>
-              )}
-            </div>
-            <div className="text-sm text-[var(--color-text-muted)]">
-              {formatTime(row.registered_at)}
-            </div>
-          </div>
-        ))}
-      </div>
+      {rows.map((row, i) => (
+        <div key={i} className="act-row">
+          <span>
+            <p className="act-name">{row.full_name}</p>
+            <p className="act-sub mono">
+              {row.phone ?? ""}
+              {isAdmin && row.location_name ? ` · ${row.location_name}` : ""}
+            </p>
+          </span>
+          <span className="act-right">
+            <p className="act-time mono">{formatTime(row.registered_at)}</p>
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

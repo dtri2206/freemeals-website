@@ -179,7 +179,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const locationCode = session.isAdmin ? null : session.code;
+  // Admin co the loc theo 1 quan cu the (?location=MA_QUAN) hoac bo trong de
+  // xem tat ca quan gop lai. Quan thuong luon bi ep ve chinh ma quan cua minh.
+  const requestedLocation = session.isAdmin ? searchParams.get("location")?.trim() || null : null;
+  const locationCode = session.isAdmin ? requestedLocation : session.code;
 
   try {
     const memberRows = await fetchMemberRows(locationCode, fromIso, toIso);

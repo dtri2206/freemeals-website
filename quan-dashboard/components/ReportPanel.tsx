@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Dropdown from "@/components/Dropdown";
+import { useCachedJson } from "@/components/useCachedJson";
 
 type ReportRow = {
   day: string;
@@ -9,6 +11,19 @@ type ReportRow = {
   portions: number;
   check_in_times: string;
   location_name?: string | null;
+};
+
+type LocationOption = { code: string; name: string };
+
+type GeneratedReport = {
+  rows: ReportRow[];
+  from: string;
+  to: string;
+  fromTime: string;
+  toTime: string;
+  /** "" = tat ca quan (admin) / quan cua minh (tai khoan quan). */
+  locationCode: string;
+  stamp: string;
 };
 
 function todayVN(): string {
@@ -104,158 +119,226 @@ export default function ReportPanel({
   const [to, setTo] = useState(today);
   const [fromTime, setFromTime] = useState("00:00");
   const [toTime, setToTime] = useState("23:59");
-  const [rows, setRows] = useState<ReportRow[] | null>(null);
-  const [stamp, setStamp] = useState("");
+  const [selectedLocation, setSelectedLocation] = useState("");
+  // Bao cao giu kem tham so da dung de tao no -> tieu de/CSV luon khop du lieu
+  // dang hien, ke ca trong luc bao cao moi dang tai.
+  const [report, setReport] = useState<GeneratedReport | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Tang len de bam "Làm mới" tai lai cung bo loc.
+  const [reloadKey, setReloadKey] = useState(0);
 
-  async function handleGenerate() {
-    setError("");
-    setLoading(true);
-    setRows(null);
-    try {
-      const res = await fetch(
-        `/api/report?from=${from}&to=${to}&fromTime=${fromTime}&toTime=${toTime}`,
-        { cache: "no-store" }
-      );
-      const data = await res.json();
-      if (data.result === "success") {
-        setRows(data.rows);
-        setStamp(stampNow());
-      } else {
-        setError(data.message || "Không tạo được báo cáo.");
-      }
-    } catch {
-      setError("Không kết nối được, vui lòng thử lại.");
-    } finally {
-      setLoading(false);
+  const { data: locData } = useCachedJson<{ locations: LocationOption[] }>(isAdmin ? "/api/locations" : null);
+  const locations = locData?.locations ?? null;
+  const locationOptions = useMemo(
+    () => [
+      { value: "", label: "Tất cả quán" },
+      ...(locations ?? []).map((l) => ({ value: l.code, label: l.name })),
+    ],
+    [locations]
+  );
+
+  // Tu tao bao cao ngay khi mo tab va moi khi nhap xong ngay/gio/quan (cho
+  // 400ms sau lan go cuoi) -- khong can bam nut, bang hien ngay ben duoi.
+  useEffect(() => {
+    if (!from || !to || !/^\d{2}:\d{2}$/.test(fromTime) || !/^\d{2}:\d{2}$/.test(toTime)) return;
+    if (`${from}T${fromTime}` > `${to}T${toTime}`) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError('"Từ" phải trước hoặc bằng "Đến".');
+      return;
     }
-  }
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      setError("");
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({ from, to, fromTime, toTime });
+        if (isAdmin && selectedLocation) params.set("location", selectedLocation);
+        const res = await fetch(`/api/report?${params.toString()}`, { cache: "no-store", signal: ctrl.signal });
+        const data = await res.json();
+        if (ctrl.signal.aborted) return;
+        if (data.result === "success") {
+          setReport({
+            rows: data.rows,
+            from,
+            to,
+            fromTime,
+            toTime,
+            locationCode: isAdmin ? selectedLocation : "",
+            stamp: stampNow(),
+          });
+        } else {
+          setError(data.message || "Không tạo được báo cáo.");
+        }
+      } catch {
+        if (ctrl.signal.aborted) return; // da co bo loc moi hon
+        setError("Không kết nối được, vui lòng thử lại.");
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false);
+      }
+    }, 400);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+      setLoading(false);
+    };
+  }, [from, to, fromTime, toTime, selectedLocation, isAdmin, reloadKey]);
 
+  const rows = report?.rows ?? null;
   const total = rows?.reduce((sum, r) => sum + r.portions, 0) ?? 0;
+  const memberCount = rows ? new Set(rows.map((r) => r.member_code)).size : 0;
+  const reportLocationName = !report
+    ? ""
+    : !isAdmin
+      ? locationName
+      : report.locationCode
+        ? locations?.find((l) => l.code === report.locationCode)?.name ?? report.locationCode
+        : "Tất cả quán";
+
+  const inputStyle = { border: "none", background: "none", font: "inherit", fontWeight: 700, color: "var(--ink)" };
 
   return (
     <div>
-      <div className="no-print bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] p-5 mb-4">
-        <h2 className="text-lg font-bold mb-4">Xuất báo cáo theo ngày</h2>
-        <div className="grid grid-cols-2 gap-3 mb-4">
+      <section className="hero-band no-print" aria-label="Xuất báo cáo">
+        <div className="hero-top">
           <div>
-            <label className="block text-sm font-semibold mb-1">Từ ngày</label>
-            <input
-              type="date"
-              value={from}
-              max={to}
-              onChange={(e) => setFrom(e.target.value)}
-              className="w-full px-3 py-2 border-2 border-[var(--color-border)] rounded-lg"
-            />
+            <p className="hero-title">Xuất báo cáo</p>
+            <p className="hero-sub">Chọn khoảng ngày giờ — bảng báo cáo hiện ngay bên dưới</p>
           </div>
-          <div>
-            <label className="block text-sm font-semibold mb-1">Đến ngày</label>
-            <input
-              type="date"
-              value={to}
-              min={from}
-              max={today}
-              onChange={(e) => setTo(e.target.value)}
-              className="w-full px-3 py-2 border-2 border-[var(--color-border)] rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold mb-1">Từ giờ</label>
-            <input
-              type="time"
-              value={fromTime}
-              onChange={(e) => setFromTime(e.target.value)}
-              className="w-full px-3 py-2 border-2 border-[var(--color-border)] rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-semibold mb-1">Đến giờ</label>
-            <input
-              type="time"
-              value={toTime}
-              onChange={(e) => setToTime(e.target.value)}
-              className="w-full px-3 py-2 border-2 border-[var(--color-border)] rounded-lg"
-            />
-          </div>
+          <span className="hero-status" role="status" aria-live="polite">
+            {loading && (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                Đang tải…
+              </>
+            )}
+          </span>
         </div>
 
-        {error && <p className="text-[var(--color-error)] text-sm mb-3">{error}</p>}
+        <div className="hero-row" style={{ gridTemplateColumns: "1fr" }}>
+          <div className="glass-hero filter-row">
+            <label className="pill-select report-field">
+              Từ ngày
+              <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} style={inputStyle} />
+            </label>
+            <label className="pill-select report-field">
+              Đến ngày
+              <input
+                type="date"
+                value={to}
+                min={from}
+                max={today}
+                onChange={(e) => setTo(e.target.value)}
+                style={inputStyle}
+              />
+            </label>
+            <label className="pill-select report-field">
+              Từ giờ
+              <input type="time" value={fromTime} onChange={(e) => setFromTime(e.target.value)} style={inputStyle} />
+            </label>
+            <label className="pill-select report-field">
+              Đến giờ
+              <input type="time" value={toTime} onChange={(e) => setToTime(e.target.value)} style={inputStyle} />
+            </label>
+            {isAdmin && (
+              <Dropdown
+                value={selectedLocation}
+                options={locationOptions}
+                onChange={setSelectedLocation}
+                ariaLabel="Chọn quán"
+                prefix="Quán"
+                variant="light"
+              />
+            )}
+          </div>
+        </div>
+      </section>
 
-        <div className="flex flex-col gap-3">
-          <button
-            onClick={handleGenerate}
-            disabled={loading}
-            className="w-full py-3 font-bold rounded-xl text-white bg-[var(--color-primary)] active:bg-[var(--color-primary-dark)] disabled:bg-[#90A4AE]"
-          >
-            {loading ? "ĐANG TẠO..." : "TẠO BÁO CÁO"}
+      {error && <p className="text-[var(--color-error)] text-sm mt-3">{error}</p>}
+
+      {!report && !error && (
+        <p className="text-center text-[var(--color-text-muted)] py-8">Đang tạo báo cáo...</p>
+      )}
+
+      {report && rows && (
+        <div className="no-print report-actions">
+          <button type="button" className="report-btn" onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
+            ⟳ Làm mới
           </button>
-          {rows && rows.length > 0 && (
-            <div className="flex gap-3">
-              <button
-                onClick={() => window.print()}
-                className="flex-1 py-3 font-bold rounded-xl border-2 border-[var(--color-primary)] text-[var(--color-primary)]"
-              >
-                In báo cáo
-              </button>
-              <button
-                onClick={() => downloadReportCsv(rows, locationName, from, to, isAdmin)}
-                className="flex-1 py-3 font-bold rounded-xl border-2 border-[var(--color-success)] text-[var(--color-success)]"
-              >
-                Xuất Excel
-              </button>
-            </div>
-          )}
+          <span className="filter-spacer" />
+          <button type="button" className="report-btn" onClick={() => window.print()} disabled={rows.length === 0}>
+            In báo cáo
+          </button>
+          <button
+            type="button"
+            className="report-btn report-btn-primary"
+            onClick={() => downloadReportCsv(rows, reportLocationName, report.from, report.to, isAdmin)}
+            disabled={rows.length === 0}
+          >
+            Xuất Excel
+          </button>
         </div>
-      </div>
+      )}
 
-      {rows && (
-        <div className="print-area bg-white rounded-2xl shadow-[0_2px_10px_rgba(0,0,0,0.08)] p-5 overflow-x-auto">
-          <h3 className="text-xl font-bold">Báo cáo suất ăn — {locationName}</h3>
-          <p className="text-[var(--color-text-muted)] mb-4">
-            Từ {fromTime} {vnDate(from)} đến {toTime} {vnDate(to)} · Xuất lúc {stamp}
+      {report && rows && (
+        <article
+          className={`card print-area report-sheet ${loading ? "is-stale" : ""}`}
+          aria-busy={loading}
+          style={{ marginTop: 12 }}
+        >
+          <h3 className="report-title">Báo cáo suất ăn — {reportLocationName}</h3>
+          <p className="report-meta">
+            Từ {report.fromTime} {vnDate(report.from)} đến {report.toTime} {vnDate(report.to)} · Xuất lúc {report.stamp}
           </p>
+          {rows.length > 0 && (
+            <p className="report-meta">
+              <strong>{total.toLocaleString("vi-VN")}</strong> suất · <strong>{memberCount}</strong> khách ·{" "}
+              {rows.length} dòng
+            </p>
+          )}
 
           {rows.length === 0 ? (
             <p className="text-center text-[var(--color-text-muted)] py-8">
-              Không có suất ăn nào trong khoảng ngày này.
+              Không có suất ăn nào trong khoảng thời gian này.
             </p>
           ) : (
-            <table className="w-full text-sm border-collapse">
-              <thead>
-                <tr className="bg-[var(--color-primary-light)] text-left">
-                  <th className="p-2 font-bold">Ngày</th>
-                  {isAdmin && <th className="p-2 font-bold">Quán</th>}
-                  <th className="p-2 font-bold">Tên khách</th>
-                  <th className="p-2 font-bold">Mã khách</th>
-                  <th className="p-2 font-bold text-right">Số suất</th>
-                  <th className="p-2 font-bold">Giờ quét</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={`${r.day}-${r.member_code}-${i}`} className="border-b border-[var(--color-border)]">
-                    <td className="p-2 whitespace-nowrap">{vnDate(r.day)}</td>
-                    {isAdmin && <td className="p-2 whitespace-nowrap">{r.location_name ?? ""}</td>}
-                    <td className="p-2">{r.member_name}</td>
-                    <td className="p-2 whitespace-nowrap">{r.member_code}</td>
-                    <td className="p-2 text-right">{r.portions}</td>
-                    <td className="p-2 whitespace-nowrap">{timesOnly(r.check_in_times)}</td>
+            <div className="report-table-wrap">
+              <table className="report-table">
+                <thead>
+                  <tr>
+                    <th>Ngày</th>
+                    {isAdmin && <th>Quán</th>}
+                    <th>Tên khách</th>
+                    <th>Mã khách</th>
+                    <th className="num">Số suất</th>
+                    <th>Giờ quét</th>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colSpan={isAdmin ? 4 : 3} className="p-2 font-bold text-right">
-                    Tổng cộng
-                  </td>
-                  <td className="p-2 font-bold text-right">{total}</td>
-                  <td />
-                </tr>
-              </tfoot>
-            </table>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={`${r.day}-${r.member_code}-${i}`}>
+                      <td className="nowrap">{vnDate(r.day)}</td>
+                      {isAdmin && <td className="nowrap">{r.location_name ?? ""}</td>}
+                      <td>{r.member_name}</td>
+                      <td className="nowrap mono">{r.member_code}</td>
+                      <td className="num">{r.portions}</td>
+                      <td className="nowrap">{timesOnly(r.check_in_times)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <td colSpan={isAdmin ? 4 : 3} className="num">
+                      Tổng cộng
+                    </td>
+                    <td className="num">{total.toLocaleString("vi-VN")}</td>
+                    <td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           )}
-        </div>
+        </article>
       )}
     </div>
   );

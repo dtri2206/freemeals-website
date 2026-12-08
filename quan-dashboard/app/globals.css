@@ -6,11 +6,18 @@
   --color-primary-light: #e3f2fd;
   --color-error: #c62828;
   --color-success: #2e7d32;
+  --color-warn: #ef6c00;
+  --color-warn-light: #fff3e0;
   --color-border: #cfd8dc;
   --color-text: #1a1a1a;
   --color-text-muted: #555555;
-  --background: #e3f2fd;
+  --background: #f2f6fc;
   --foreground: #1a1a1a;
+  /* Design system moi (sidebar/hero-band/card) -- xem quan-canvas mockup */
+  --deep: #0a2a56;
+  --deep2: #0d3f85;
+  --bright: #3b9eff;
+  --ink: #0a0b0d;
 }
 
 @theme inline {
@@ -21,8 +28,1126 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
-    sans-serif;
+}
+
+a {
+  color: inherit;
+}
+
+/* So lieu: cung font chu, chi doi sang chu so dong rong (cot so thang hang). */
+.mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Layout: sidebar (desktop) / topbar + drawer (mobile) ---- */
+.app {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  background: var(--background);
+}
+
+/* Sidebar cao dung 1 man hinh va dung yen (sticky) khi trang chinh cuon --
+   2 vung cuon doc lap. Khu menu tu cuon rieng neu man hinh qua thap; o
+   "tai khoan / Dang xuat" luon ghim o day. */
+.sidebar {
+  flex: 1 1 248px;
+  max-width: 248px;
+  background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
+  padding: 22px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 -4px;
+  padding: 0 4px 12px;
+}
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: -80px;
+  right: -80px;
+  width: 220px;
+  height: 220px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(59, 158, 255, 0.35), transparent 70%);
+  pointer-events: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 26px;
+  position: relative;
+}
+.brand-mark {
+  /* Logo hoa sen ngang (ti le ~16:9) */
+  width: 50px;
+  height: 28px;
+  flex: none;
+  filter: drop-shadow(0 0 8px rgba(120, 193, 230, 0.45));
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.brand-name {
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #fff;
+  white-space: nowrap;
+}
+.brand-sub {
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+}
+.navlink {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+  background: transparent;
+  position: relative;
+  z-index: 1;
+  border: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.navlink svg {
+  flex: none;
+  color: inherit;
+}
+.navlink.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 8px 24px -8px rgba(59, 158, 255, 0.9);
+}
+.navlink:hover {
+  color: rgba(255, 255, 255, 0.88);
+}
+.profile {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  position: relative;
+  z-index: 1;
+}
+.avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #3b9eff, #1565c0);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  flex: none;
+}
+.profile-text {
+  min-width: 0;
+}
+.profile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+}
+.profile-sub {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.55);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 24px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.topbar {
+  display: none;
+}
+.sidebar-overlay {
+  display: none;
+}
+
+/* ---- Hero band ---- */
+.hero-band {
+  position: relative;
+  border-radius: 24px;
+  padding: 22px 24px 26px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #0a2a56 0%, #0d3f85 45%, #1565c0 72%, #2f8fff 130%);
+  box-shadow: 0 24px 48px -24px rgba(10, 42, 86, 0.55);
+}
+.hero-band::after {
+  content: "";
+  position: absolute;
+  right: -60px;
+  bottom: -120px;
+  width: 320px;
+  height: 320px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.18), transparent 70%);
+  pointer-events: none;
+}
+.hero-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+.hero-title {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0;
+  color: #fff;
+  letter-spacing: -0.01em;
+}
+.hero-sub {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+  margin: 3px 0 0;
+}
+
+.hero-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  gap: 14px;
+  margin-top: 20px;
+  position: relative;
+  z-index: 1;
+}
+.glass-hero {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: 0 18px 40px -16px rgba(5, 20, 45, 0.45);
+}
+.glass-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.glass-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+.glass-delta {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #16a34a;
+  white-space: nowrap;
+}
+.glass-delta.down {
+  background: #fde2e1;
+  color: #c0392b;
+}
+.glass-value {
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+  margin: 4px 0 8px;
+  line-height: 1;
+}
+.glass-chip {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 16px;
+  padding: 14px 16px;
+  backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chip-label {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.75);
+  margin: 0;
+}
+.glass-chip {
+  container-type: inline-size;
+}
+.chip-value {
+  /* Co chu theo do rong o: so tien dai (364.260.000đ) van nam tren 1 dong o dien thoai */
+  font-size: clamp(15px, 13.5cqi, 23px);
+  font-weight: 800;
+  color: #fff;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+.chip-delta {
+  font-size: 11px;
+  font-weight: 700;
+  margin: 0;
+}
+.chip-delta.up {
+  color: #8de3a8;
+}
+.chip-delta.down {
+  color: #ffb4ab;
+}
+
+/* ---- Cards / bento grid ---- */
+.card {
+  background: #fff;
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 10px 28px -18px rgba(20, 40, 80, 0.22), 0 1px 0 rgba(20, 40, 80, 0.04);
+}
+.bento {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 18px;
+}
+.card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  gap: 8px;
+}
+.card-title {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+}
+.card-tag {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+.bottom-row {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 18px;
+}
+
+.peak-tag {
+  font-size: 10.5px;
+  font-weight: 800;
+  fill: var(--color-primary);
+}
+
+.side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.prov-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 13px;
+}
+.prov-list-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.prov-list-row:first-child {
+  padding-top: 0;
+}
+
+.ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+.ring-total {
+  font-size: 24px;
+  font-weight: 900;
+  fill: var(--ink);
+}
+.ring-caption {
+  font-size: 10.5px;
+  fill: var(--color-text-muted);
+}
+.ring-legend {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 140px;
+}
+.ring-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.ring-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--color-text);
+}
+.ring-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: none;
+}
+
+.act-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.act-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.act-row:first-child {
+  padding-top: 0;
+}
+.act-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #3b9eff, #0d3f85);
+}
+.act-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--ink);
+}
+.act-sub {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+.act-right {
+  margin-left: auto;
+  text-align: right;
+}
+.act-time {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+.act-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  margin: 0;
+  color: var(--ink);
+}
+.view-all {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.mini-stat {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.mini-stat:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.mini-stat:first-child {
+  padding-top: 0;
+}
+.mini-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  margin: 0 0 7px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ink);
+}
+.track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-border);
+  overflow: hidden;
+}
+.track-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1565c0, #3b9eff);
+}
+
+/* ---- Bao cao: filter row + table ---- */
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.pill-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--background);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.filter-spacer {
+  flex: 1;
+}
+.export-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--color-primary), var(--bright));
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: 0 8px 20px -8px rgba(21, 101, 192, 0.55);
+}
+.export-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* ---- Tong quan: bang diem ban ke ben ban do ---- */
+.overview-bento {
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+}
+/* Cao bang dung o ban do ben canh (height:0 + min-height:100% = lay chieu cao
+   hang luoi do ban do quyet dinh); bang cuon ben trong, khong keo dai trang
+   du co bao nhieu diem ban. */
+.loc-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 0;
+  min-height: 100%;
+}
+.loc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.loc-head .card-title {
+  margin: 0;
+}
+.loc-search {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+.loc-search:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.15);
+}
+.loc-summary {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.loc-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.loc-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.loc-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+.loc-table th:first-child {
+  width: auto;
+}
+.loc-table th.num:nth-child(2) {
+  width: 64px;
+}
+.loc-table th.num:nth-child(3) {
+  width: 104px;
+}
+.loc-table th.num:nth-child(4) {
+  width: 84px;
+}
+.loc-table td {
+  padding: 9px 0;
+  border-bottom: 1px solid #eef1f4;
+  font-size: 13.5px;
+  vertical-align: top;
+  color: var(--ink);
+}
+.loc-table .num {
+  text-align: right;
+  padding-left: 8px;
+  white-space: nowrap;
+}
+.loc-table td.num {
+  color: var(--color-text-muted);
+}
+.loc-table td.strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+.loc-table td.warn {
+  color: var(--color-warn);
+  font-weight: 700;
+}
+.loc-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.loc-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 1px;
+}
+.loc-flag {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-warn);
+  margin-top: 1px;
+}
+.loc-idle-row td {
+  color: var(--color-text-muted);
+}
+.loc-idle-row .loc-name {
+  font-weight: 400;
+}
+.loc-empty {
+  padding: 14px 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin: 0;
+}
+.loc-more {
+  margin-top: 8px;
+  align-self: flex-start;
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.anomaly-note {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--color-text-muted);
+  max-width: 78ch;
+}
+
+/* ---- Xuat bao cao: o nhap ngay gio + bang bao cao (giong ban cu) ---- */
+.report-field {
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.report-field input {
+  min-width: 0;
+  font-size: 14px;
+}
+.report-field:focus-within {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.18);
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.report-btn {
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  background: #fff;
+  color: var(--color-primary);
+  border: 1.5px solid var(--color-primary);
+}
+.report-btn-primary {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: #fff;
+}
+.report-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.report-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.report-meta {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.report-table-wrap {
+  margin-top: 14px;
+  overflow-x: auto;
+  /* width:0 + min-width:100%: khong de bang (min-width 560px tren mobile) day
+     ca trang rong ra -- chi cuon ngang trong khung nay. */
+  width: 0;
+  min-width: 100%;
+}
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.report-table th {
+  background: var(--color-primary-light);
+  text-align: left;
+  font-weight: 700;
+  padding: 9px 10px;
+  color: var(--ink);
+}
+.report-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.report-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.report-table .nowrap {
+  white-space: nowrap;
+}
+.report-table tfoot td {
+  font-weight: 800;
+  border-bottom: none;
+}
+.report-table tbody tr:nth-child(even) {
+  background: #f8fbff;
+}
+
+.dash-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dash-table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  padding: 4px 8px 10px;
+}
+.dash-table td {
+  font-size: 13px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--color-border);
+}
+.dash-table td.num {
+  font-weight: 700;
+  text-align: right;
+}
+.dash-table tbody tr:hover {
+  background: var(--background);
+}
+
+/* ---- Dropdown (components/Dropdown.tsx) thay cho <select> mac dinh ---- */
+.dd {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+}
+.dd-trigger {
+  max-width: min(320px, 100%);
+  min-width: 0;
+  min-height: 36px;
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.dd-trigger.dd-onDark {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: transparent;
+}
+.dd-trigger.dd-onDark:hover {
+  background: #fff;
+}
+.dd-trigger.dd-light {
+  background: #fff;
+}
+.dd-trigger.dd-light:hover {
+  border-color: #a9bccb;
+}
+.dd-trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(59, 158, 255, 0.55);
+}
+.dd-prefix {
+  font-weight: 600;
+  color: var(--color-text);
+  flex: none;
+}
+.dd-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-chevron {
+  flex: none;
+  margin-left: 2px;
+  color: var(--color-text-muted);
+  transition: transform 0.15s ease;
+}
+.dd-trigger[aria-expanded="true"] .dd-chevron {
+  transform: rotate(180deg);
+}
+.dd-pop {
+  position: fixed;
+  z-index: 60;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 18px 44px -14px rgba(10, 30, 70, 0.35), 0 0 0 1px rgba(20, 40, 80, 0.06);
+  padding: 6px;
+  box-sizing: border-box;
+}
+.dd-pop-in {
+  animation: dd-in 120ms ease-out;
+}
+@keyframes dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+.dd-filter-wrap {
+  padding: 2px 2px 6px;
+}
+.dd-filter {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--background);
+}
+.dd-filter:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  background: #fff;
+}
+.dd-list {
+  position: relative; /* offsetTop cua option tinh theo list */
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.dd-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+.dd-option[data-active] {
+  background: #eef4fc;
+}
+.dd-option[aria-selected="true"] {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.dd-option-label {
+  min-width: 0;
+}
+.dd-check {
+  flex: none;
+}
+.dd-empty {
+  margin: 0;
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* ---- Trang thai tai: giu du lieu cu mo di, khong xoa trang ---- */
+.is-stale {
+  opacity: 0.55;
+  transition: opacity 0.15s ease;
+}
+.hero-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+  min-height: 20px;
+}
+.spinner {
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd-pop-in {
+    animation: none;
+  }
+  .dd-chevron,
+  .is-stale {
+    transition: none;
+  }
+  .spinner {
+    animation-duration: 2s;
+  }
+}
+
+/* O luoi khong bao gio duoc ep rong hon man hinh vi noi dung dai (so tien lon, ban do). */
+.hero-row > *,
+.bento > * {
+  min-width: 0;
+}
+.glass-value {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .hero-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .loc-panel {
+    height: auto;
+    min-height: 0;
+  }
+  .loc-scroll {
+    max-height: 460px;
+  }
+}
+/* Bang bat thuong tren dien thoai: bo cot "Du kien" (van xem duoc o % chenh lech) */
+@media (max-width: 600px) {
+  .loc-table .col-exp {
+    display: none;
+  }
+  .bento,
+  .bottom-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Bang bao cao: cuon ngang thay vi be ten khach thanh 3 dong */
+  .report-table {
+    min-width: 560px;
+  }
+}
+
+@media (max-width: 860px) {
+  .dash-table {
+    display: block;
+    overflow-x: auto;
+  }
+}
+
+/* ---- Mobile: sidebar becomes a slide-out drawer behind a topbar ---- */
+@media (max-width: 760px) {
+  /* nowrap: cot flex co wrap thi .main rong theo noi dung (tran man hinh) */
+  .app {
+    flex-direction: column;
+    flex-wrap: nowrap;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .topbar-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+  }
+  .topbar .brand-mark {
+    width: 40px;
+    height: 23px;
+  }
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: auto;
+    width: 248px;
+    max-width: 80vw;
+    max-height: none;
+    z-index: 50;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+  }
+  .sidebar.open {
+    transform: translateX(0);
+  }
+  .sidebar-overlay.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 20, 40, 0.45);
+    z-index: 40;
+  }
+  .main {
+    padding: 16px 14px 24px;
+    width: 100%;
+    flex: 1 1 auto;
+  }
+  .dd-trigger {
+    min-height: 40px;
+  }
+  /* 16px de iOS khong tu phong to trang khi focus o loc */
+  .dd-filter {
+    font-size: 16px;
+  }
+  .dd-option {
+    min-height: 44px;
+  }
 }
 
 @media print {
@@ -35,5 +1160,18 @@ body {
   .print-area {
     box-shadow: none !important;
     border: none !important;
+    padding: 0 !important;
+  }
+  .sidebar,
+  .topbar {
+    display: none !important;
+  }
+  .main {
+    padding: 0 !important;
+  }
+  .report-table th,
+  .report-table tbody tr:nth-child(even) {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
