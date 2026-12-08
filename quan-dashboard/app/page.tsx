@@ -20,7 +20,6 @@ export default async function HomePage() {
         </div>
 
         <div className="login-hero">
-          <BrandMark className="login-lotus" />
           <h1 className="login-hero-title">Dashboard quán</h1>
           <p className="login-hero-text">
             Theo dõi suất ăn trong ngày, xem thống kê và xuất báo cáo cho từng điểm bán của chương trình.
