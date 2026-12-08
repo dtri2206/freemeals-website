@@ -19,6 +19,18 @@ type CacheEntry = { data: unknown; at: number };
 
 const cache = new Map<string, CacheEntry>();
 
+// Khoa cache = "<ma tai khoan>|<url>". Moi quan goi CUNG 1 url (vd. /api/stats?days=7,
+// server tu loc theo cookie) nen neu chi dung url lam khoa, nguoi dang nhap sau tren
+// cung trinh duyet co the thay so lieu cua tai khoan truoc. Doi tai khoan -> xoa sach.
+let scope = "";
+export function setJsonCacheScope(accountCode: string) {
+  if (scope !== accountCode) cache.clear();
+  scope = accountCode;
+}
+export function clearJsonCache() {
+  cache.clear();
+}
+
 // Xoa cache khi khong con panel nao dung (vd. dang xuat -> trang dang nhap),
 // de nguoi dang nhap sau tren cung may khong thoang thay so lieu cua quan khac.
 // Doi tab chi unmount/mount trong cung 1 commit nen setTimeout(0) bi huy kip.
@@ -36,7 +48,8 @@ function release() {
   }
 }
 
-function readCache<T>(key: string, ttlMs: number): T | null {
+function readCache<T>(url: string, ttlMs: number): T | null {
+  const key = `${scope}|${url}`;
   const hit = cache.get(key);
   if (!hit) return null;
   if (Date.now() - hit.at > ttlMs) {
@@ -92,7 +105,7 @@ export function useCachedJson<T>(
         const json = (await res.json()) as T & Envelope;
         if (ctrl.signal.aborted) return;
         if (json.result === "success") {
-          cache.set(url, { data: json, at: Date.now() });
+          cache.set(`${scope}|${url}`, { data: json, at: Date.now() });
           setEntry({ key: url, data: json });
           setError("");
         } else {

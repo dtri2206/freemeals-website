@@ -8,7 +8,7 @@ const NAV_ITEMS: { tab: DashboardTab; label: string; icon: React.ReactNode }[] =
   [
     {
       tab: "tracking",
-      label: "Theo dõi 24h",
+      label: "Theo dõi theo ngày",
       icon: (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
           <path

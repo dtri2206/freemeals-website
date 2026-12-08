@@ -16,6 +16,7 @@ type MealLogRow = {
 };
 
 type TrackingState = {
+  day: string;
   rows: MealLogRow[];
   totalPortions: number;
   totalVisits: number;
@@ -49,26 +50,36 @@ type LocationOption = {
 
 const POLL_MS = 8000;
 
+/** "yyyy-MM-dd" -> "dd/MM/yyyy" */
+function formatDay(day: string) {
+  const [y, m, d] = day.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/** Ngay hom nay theo gio VN, dang "yyyy-MM-dd". */
+function vnTodayClient() {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** Gio (0-23) theo gio VN cua 1 moc ISO. */
+function vnHourOf(iso: string) {
+  return new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).getUTCHours();
+}
+
+function currentVnHour(): number {
+  return vnHourOf(new Date().toISOString());
+}
+
 function formatTime(iso: string) {
   return new Date(iso).toLocaleString("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    day: "2-digit",
-    month: "2-digit",
   });
 }
 
-function currentVnHour(): number {
-  return Number(
-    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", hour12: false }).format(
-      new Date()
-    )
-  ) % 24;
-}
-
-function todayLabel() {
+function weekdayLabel(day: string) {
   return new Intl.DateTimeFormat("vi-VN", {
     timeZone: "Asia/Ho_Chi_Minh",
     weekday: "long",
@@ -76,7 +87,7 @@ function todayLabel() {
     month: "2-digit",
     year: "numeric",
   })
-    .format(new Date())
+    .format(new Date(`${day}T12:00:00+07:00`))
     .replace(/^./, (c) => c.toUpperCase());
 }
 
@@ -96,6 +107,8 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
   // bo state nay + <CasualMealsCard /> khi het dot khuyen mai. null = chua tai xong.
   const [casualCount, setCasualCount] = useState<number | null>(null);
   const [selectedLocation, setSelectedLocation] = useState("");
+  // "" = hom nay (server tu tinh theo gio VN, qua 00:00 tu sang ngay moi).
+  const [selectedDate, setSelectedDate] = useState("");
 
   const { data: locData } = useCachedJson<{ locations: LocationOption[] }>(isAdmin ? "/api/locations" : null);
   const locationOptions = useMemo(
@@ -106,42 +119,75 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
     [locData]
   );
 
+  const today = vnTodayClient();
+  const isToday = !selectedDate || selectedDate === today;
   const locationParam = isAdmin && selectedLocation ? selectedLocation : "";
 
-  // Danh sach quet: poll moi POLL_MS, hook tu dam bao khong chong request va
-  // huy request cu khi doi quan.
-  const tracking = useCachedJson<TrackingState>(
-    locationParam ? `/api/tracking?location=${encodeURIComponent(locationParam)}` : "/api/tracking",
-    { pollMs: POLL_MS, errorMessage: "Không tải được dữ liệu.", offlineMessage: "Mất kết nối, đang thử lại..." }
-  );
+  // Danh sach quet cua 1 ngay tron (00:00 -> 24:00 gio VN). Chi tu lam moi
+  // khi dang xem hom nay -- ngay cu khong doi nua.
+  const trackingParams = new URLSearchParams();
+  if (locationParam) trackingParams.set("location", locationParam);
+  if (!isToday) trackingParams.set("date", selectedDate);
+  const tq = trackingParams.toString();
+  const tracking = useCachedJson<TrackingState>(tq ? `/api/tracking?${tq}` : "/api/tracking", {
+    pollMs: isToday ? POLL_MS : undefined,
+    ttlMs: isToday ? 60_000 : 10 * 60_000,
+    errorMessage: "Không tải được dữ liệu.",
+    offlineMessage: "Mất kết nối, đang thử lại...",
+  });
   const state = tracking.data;
   const error = tracking.error;
+  const shownDay = state?.day ?? (isToday ? today : selectedDate);
 
+  // So lieu 7 ngay + so sanh cung gio hom qua -- chi dung khi xem hom nay.
   const statsParams = new URLSearchParams({ days: "7" });
   if (locationParam) statsParams.set("location", locationParam);
   const statsQuery = useCachedJson<StatsState>(`/api/stats?${statsParams.toString()}`, { pollMs: 30_000 });
   const stats = statsQuery.data;
 
-  const heroStale = statsQuery.stale;
+  const stale = tracking.stale;
   const loadingIndicator = tracking.busy || statsQuery.busy;
+
+  // Moi so lieu cua "ngay dang xem" tinh tu chinh danh sach quet cua ngay do,
+  // nen xem ngay cu cung dung, khong lech voi danh sach ben duoi.
+  const rows = useMemo(() => state?.rows ?? [], [state]);
+  const dayPortions = state?.totalPortions ?? 0;
+  const dayMembers = useMemo(() => new Set(rows.map((r) => r.member_code)).size, [rows]);
+  const hourly = useMemo(() => {
+    const buckets = Array.from({ length: 24 }, (_, hour) => ({ hour, portions: 0 }));
+    for (const r of rows) buckets[vnHourOf(r.created_at)].portions += r.portions;
+    return buckets;
+  }, [rows]);
+  const topLocations = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of rows) if (r.location_name) m.set(r.location_name, (m.get(r.location_name) ?? 0) + r.portions);
+    return [...m.entries()].map(([name, portions]) => ({ name, portions })).sort((a, b) => b.portions - a.portions);
+  }, [rows]);
 
   const sparklineData = stats?.dayTrend.map((d) => d.portions) ?? [];
   const sameTime = !!stats?.yesterdayUntilNow;
   const vsYesterday = sameTime ? "so với cùng giờ hôm qua" : "so với hôm qua";
-  const todayDelta = stats
-    ? pctDelta(stats.today.portions, (stats.yesterdayUntilNow ?? stats.yesterday).portions)
-    : null;
-  const membersDelta = stats
-    ? pctDelta(stats.activeMembersToday, stats.activeMembersYesterdayUntilNow ?? stats.activeMembersYesterday)
-    : null;
+  const todayDelta =
+    isToday && stats ? pctDelta(stats.today.portions, (stats.yesterdayUntilNow ?? stats.yesterday).portions) : null;
+  const membersDelta =
+    isToday && stats
+      ? pctDelta(stats.activeMembersToday, stats.activeMembersYesterdayUntilNow ?? stats.activeMembersYesterday)
+      : null;
+
+  const hoursShown = isToday ? hourly.slice(0, currentVnHour() + 1) : hourly;
+  const showProvinceDonut = isToday && isAdmin && !locationParam && !!stats?.todayProvinceTotals?.length;
+  const dayWord = isToday ? "hôm nay" : `ngày ${formatDay(shownDay)}`;
 
   return (
     <div>
-      <section className="hero-band" aria-label="Tổng quan hôm nay">
+      <section className="hero-band" aria-label="Theo dõi theo ngày">
         <div className="hero-top">
           <div>
-            <p className="hero-title">Theo dõi 24h</p>
-            <p className="hero-sub">{todayLabel()} — hoạt động cập nhật theo thời gian thực</p>
+            <p className="hero-title">Theo dõi theo ngày</p>
+            <p className="hero-sub">
+              {weekdayLabel(shownDay)} · từ 00:00 đến 24:00
+              {isToday ? " · tự cập nhật" : ""}
+            </p>
           </div>
           <span className="hero-status" role="status" aria-live="polite">
             {loadingIndicator && (
@@ -153,8 +199,22 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
           </span>
         </div>
 
-        {isAdmin && (
-          <div style={{ marginTop: 14, position: "relative", zIndex: 1 }}>
+        <div className="hero-controls">
+          <label className="pill-select day-field">
+            Ngày
+            <input
+              type="date"
+              value={selectedDate || today}
+              max={today}
+              onChange={(e) => setSelectedDate(!e.target.value || e.target.value === today ? "" : e.target.value)}
+            />
+          </label>
+          {!isToday && (
+            <button type="button" className="hero-btn" onClick={() => setSelectedDate("")}>
+              Về hôm nay
+            </button>
+          )}
+          {isAdmin && (
             <Dropdown
               value={selectedLocation}
               options={locationOptions}
@@ -162,33 +222,33 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
               ariaLabel="Chọn quán"
               variant="onDark"
             />
-          </div>
-        )}
+          )}
+        </div>
 
-        <div className={`hero-row ${heroStale ? "is-stale" : ""}`} aria-busy={heroStale}>
+        <div className={`hero-row ${stale ? "is-stale" : ""}`} aria-busy={stale}>
           <article className="glass-hero">
             <div className="glass-hero-top">
-              <p className="glass-label">Suất ăn hôm nay</p>
+              <p className="glass-label">Suất ăn {dayWord}</p>
               {todayDelta && (
                 <span className={`glass-delta ${todayDelta.up ? "" : "down"}`} title={vsYesterday}>
                   {todayDelta.text}
                 </span>
               )}
             </div>
-            <p className="glass-value mono">{stats?.today.portions ?? "…"}</p>
-            {sparklineData.length > 1 && <Sparkline data={sparklineData} partialLast />}
+            <p className="glass-value mono">{state ? dayPortions.toLocaleString("vi-VN") : "…"}</p>
+            {isToday && sparklineData.length > 1 && <Sparkline data={sparklineData} partialLast />}
           </article>
           <article className="glass-chip">
-            <p className="chip-label">Khách vãng lai 24h</p>
+            <p className="chip-label">Khách vãng lai {dayWord}</p>
             <p className="chip-value mono">{casualCount ?? "…"}</p>
           </article>
           <article className="glass-chip">
-            <p className="chip-label">Suất ăn 7 ngày</p>
-            <p className="chip-value mono">{stats?.windowTotal.portions ?? "…"}</p>
+            <p className="chip-label">Suất ăn 7 ngày gần nhất</p>
+            <p className="chip-value mono">{stats ? stats.windowTotal.portions.toLocaleString("vi-VN") : "…"}</p>
           </article>
           <article className="glass-chip">
-            <p className="chip-label">Thành viên hoạt động hôm nay</p>
-            <p className="chip-value mono">{stats?.activeMembersToday ?? "…"}</p>
+            <p className="chip-label">Thành viên đến ăn {dayWord}</p>
+            <p className="chip-value mono">{state ? dayMembers : "…"}</p>
             {membersDelta && (
               <p className={`chip-delta ${membersDelta.up ? "up" : "down"}`}>
                 {membersDelta.text} {vsYesterday}
@@ -198,100 +258,89 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </section>
 
-      {stats &&
-        (() => {
-          // Chi ve den gio hien tai -- cac gio con lai trong ngay CHUA XAY RA
-          // (khong phai "0 suat"), ve het 24h se gay hieu lam highlight "gan
-          // day" rot vao nhung gio tuong lai.
-          const hoursSoFar = stats.todayHourDistribution.slice(0, currentVnHour() + 1);
-          const showProvinceDonut = isAdmin && !!stats.todayProvinceTotals?.length;
-          return (
-            <section
-              className={`bento ${heroStale ? "is-stale" : ""}`}
-              aria-label="Biểu đồ"
-              aria-busy={heroStale}
-              style={{ marginTop: 20 }}
-            >
-              <article className="card" style={!showProvinceDonut ? { gridColumn: "1 / -1" } : undefined}>
-                <div className="card-top">
-                  <p className="card-title">Xu hướng theo giờ hôm nay</p>
-                  <span className="card-tag">Đến {currentVnHour()}h</span>
-                </div>
-                <AreaTrendChart
-                  data={hoursSoFar.map((h) => ({ label: `${h.hour}h`, value: h.portions }))}
-                  peakLabel={(p) => `Cao điểm ${p.label} · ${p.value} suất`}
-                  unit="suất"
-                  partialLast
-                />
-              </article>
-              {showProvinceDonut && (
-                <article className="card">
-                  <div className="card-top">
-                    <p className="card-title">Phân bổ theo tỉnh</p>
-                    <span className="card-tag">Hôm nay</span>
-                  </div>
-                  <DonutChart
-                    segments={stats.todayProvinceTotals!.map((p) => ({ label: p.province, value: p.portions }))}
-                    centerValue={String(stats.today.portions)}
-                    centerCaption="suất · hôm nay"
-                  />
-                </article>
-              )}
-            </section>
-          );
-        })()}
+      {state && (
+        <section className={`bento ${stale ? "is-stale" : ""}`} aria-label="Biểu đồ" style={{ marginTop: 20 }}>
+          <article className="card" style={!showProvinceDonut ? { gridColumn: "1 / -1" } : undefined}>
+            <div className="card-top">
+              <p className="card-title">Suất ăn theo giờ, {dayWord}</p>
+              <span className="card-tag">{isToday ? `Đến ${currentVnHour()}h` : "Cả ngày"}</span>
+            </div>
+            <AreaTrendChart
+              data={hoursShown.map((h) => ({ label: `${h.hour}h`, value: h.portions }))}
+              peakLabel={(p) => `Cao điểm ${p.label}: ${p.value} suất`}
+              unit="suất"
+              partialLast={isToday}
+            />
+          </article>
+          {showProvinceDonut && stats?.todayProvinceTotals && (
+            <article className="card">
+              <div className="card-top">
+                <p className="card-title">Phân bổ theo tỉnh</p>
+                <span className="card-tag">Hôm nay</span>
+              </div>
+              <DonutChart
+                segments={stats.todayProvinceTotals.map((p) => ({ label: p.province, value: p.portions }))}
+                centerValue={String(stats.today.portions)}
+                centerCaption="suất hôm nay"
+              />
+            </article>
+          )}
+        </section>
+      )}
 
-      <section className="bottom-row" aria-label="Hoạt động và điểm bán" style={{ marginTop: 20 }}>
-        <article className={`card ${tracking.stale ? "is-stale" : ""}`} aria-busy={tracking.stale}>
+      <section className="bottom-row" aria-label="Danh sách quẹt và điểm bán" style={{ marginTop: 20 }}>
+        <article className={`card ${stale ? "is-stale" : ""}`} aria-busy={stale}>
           <div className="card-top">
-            <p className="card-title">Hoạt động gần đây</p>
-            <span className="card-tag mono">{state?.rows.length ?? 0} dòng</span>
+            <p className="card-title">Lượt quẹt {dayWord}</p>
+            <span className="card-tag mono">{rows.length} lượt</span>
           </div>
           {error && <p className="text-[var(--color-error)] text-sm mb-3">{error}</p>}
           {!state && !error ? (
             <p className="text-center text-[var(--color-text-muted)] py-6">Đang tải...</p>
-          ) : state && state.rows.length === 0 ? (
+          ) : state && rows.length === 0 ? (
             <p className="text-center text-[var(--color-text-muted)] py-6">
-              Chưa có khách nào quẹt suất ăn trong 24 giờ qua.
+              {isToday ? "Hôm nay chưa" : "Ngày này không"} có khách nào quẹt suất ăn.
             </p>
           ) : (
-            state?.rows.slice(0, 8).map((row) => (
-              <div className="act-row" key={row.id}>
-                <span className="act-icon mono">{initials(row.member_name)}</span>
-                <span>
-                  <p className="act-name">{row.member_name}</p>
-                  <p className="act-sub mono">
-                    {row.member_code}
-                    {isAdmin && row.location_name ? ` · ${row.location_name}` : ""}
-                  </p>
-                </span>
-                <span className="act-right">
-                  <p className="act-time mono">{formatTime(row.created_at)}</p>
-                  <p className="act-value mono">{row.portions} suất</p>
-                </span>
-              </div>
-            ))
+            <div className="act-scroll">
+              {rows.map((row) => (
+                <div className="act-row" key={row.id}>
+                  <span className="act-icon mono">{initials(row.member_name)}</span>
+                  <span>
+                    <p className="act-name">{row.member_name}</p>
+                    <p className="act-sub mono">
+                      {row.member_code}
+                      {isAdmin && row.location_name ? ` · ${row.location_name}` : ""}
+                    </p>
+                  </span>
+                  <span className="act-right">
+                    <p className="act-time mono">{formatTime(row.created_at)}</p>
+                    <p className="act-value mono">{row.portions} suất</p>
+                  </span>
+                </div>
+              ))}
+            </div>
           )}
         </article>
 
-        <article className={`card ${heroStale ? "is-stale" : ""}`}>
+        <article className={`card ${stale ? "is-stale" : ""}`}>
           <p className="card-title" style={{ marginBottom: 12 }}>
-            {isAdmin ? "Top điểm bán hôm nay" : "Hôm nay tại quán"}
+            {isAdmin && !locationParam ? `Top điểm bán ${dayWord}` : `Tại quán ${dayWord}`}
           </p>
-          {!isAdmin ? (
+          {!isAdmin || locationParam ? (
             <p className="text-sm text-[var(--color-text-muted)]">
-              {stats?.today.portions ?? 0} suất ăn tại quán của bạn hôm nay.
+              {dayPortions.toLocaleString("vi-VN")} suất ăn, {dayMembers} thành viên.
             </p>
-          ) : !stats?.todayLocationTotals || stats.todayLocationTotals.length === 0 ? (
-            <p className="text-sm text-[var(--color-text-muted)]">Chưa có suất ăn nào hôm nay.</p>
+          ) : topLocations.length === 0 ? (
+            <p className="text-sm text-[var(--color-text-muted)]">Chưa có suất ăn nào.</p>
           ) : (
             (() => {
-              const top = stats.todayLocationTotals.slice(0, 5);
+              const top = topLocations.slice(0, 6);
               const max = Math.max(...top.map((l) => l.portions), 1);
               return top.map((loc) => (
-                <div className="mini-stat" key={loc.location_code}>
+                <div className="mini-stat" key={loc.name}>
                   <p className="mini-name">
-                    <span>{loc.location_name}</span>
+                    <span>{loc.name}</span>
                     <span className="mono">{loc.portions} suất</span>
                   </p>
                   <div className="track">
@@ -305,11 +354,16 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
       </section>
 
       <div style={{ marginTop: 20 }}>
-        <CasualMealsCard onCountChange={setCasualCount} isAdmin={isAdmin} locationFilter={selectedLocation} />
+        <CasualMealsCard
+          onCountChange={setCasualCount}
+          isAdmin={isAdmin}
+          locationFilter={selectedLocation}
+          date={selectedDate}
+        />
       </div>
       {!!casualCount && (
         <p className="text-xs text-[var(--color-text-muted)] mt-2">
-          + {casualCount} suất vãng lai trong 24 giờ qua (chưa tính vào biểu đồ hôm nay ở trên).
+          + {casualCount} suất vãng lai {dayWord} (chưa tính vào các số ở trên).
         </p>
       )}
     </div>

@@ -7,8 +7,10 @@ import ReportPanel from "@/components/ReportPanel";
 import StatsPanel from "@/components/StatsPanel";
 import OverviewPanel from "@/components/OverviewPanel";
 import Sidebar, { type DashboardTab } from "@/components/Sidebar";
+import { clearJsonCache, setJsonCacheScope } from "@/components/useCachedJson";
 
 export default function DashboardClient({
+  code,
   name,
   isAdmin,
 }: {
@@ -17,11 +19,14 @@ export default function DashboardClient({
   isAdmin: boolean;
 }) {
   const router = useRouter();
+  // Gan cache so lieu vao dung tai khoan dang dang nhap (xem useCachedJson.ts).
+  setJsonCacheScope(`${isAdmin ? "admin" : "quan"}:${code}`);
   const [tab, setTab] = useState<DashboardTab>("tracking");
   const [loggingOut, setLoggingOut] = useState(false);
 
   async function handleLogout() {
     setLoggingOut(true);
+    clearJsonCache();
     try {
       await fetch("/api/logout", { method: "POST" });
     } finally {

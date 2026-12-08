@@ -1,6 +1,6 @@
 // Chi admin dung: danh sach ma quan + ten quan de hien o o chon "Theo doi
-// 24h theo tung quan" (GET), va cho admin nhap gia tien/suat rieng cho tung
-// diem ban (PATCH, dung cho tab "Tong quan"). Quan thuong khong goi API nay.
+// theo ngay, theo tung quan" (GET), va cho admin nhap gia tien/suat rieng cho
+// tung diem ban (PATCH, dung cho tab "Tong quan"). Quan thuong khong goi API nay.
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { serviceSelect, servicePatch } from "@/lib/supabaseServer";
