@@ -1461,7 +1461,7 @@ a {
   }
 }
 
-/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12b) ==== */
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12c) ==== */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -1620,8 +1620,8 @@ button.vn-pin {
   gap: 2px;
   padding: 9px 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  border-left: 3px solid #f6c45c;
+  background: rgba(246, 196, 92, 0.08);
+  border: 1px solid rgba(246, 196, 92, 0.32);
 }
 .presence-prov {
   font-weight: 700;
