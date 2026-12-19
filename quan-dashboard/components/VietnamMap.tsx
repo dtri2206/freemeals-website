@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import vnMapRaw from "@svg-maps/vietnam";
+import { normalizeProvince } from "@/lib/provinces";
 
 // @svg-maps/vietnam ships a .d.ts that imports an unpublished "svg-maps__common"
 // type package, so its default export resolves to `any` — re-type it locally
@@ -15,51 +16,67 @@ const vnMap = vnMapRaw as unknown as SvgMapData;
 export type ProvinceDatum = {
   province: string;
   portions: number;
-  anomalyFlag: boolean;
+  anomalyFlag?: boolean;
+  /** So diem ban (ban cong khai hien "N điểm" thay vi so suat tren nhan). */
+  locations?: number;
 };
 
-function normalizeName(raw: string): string {
-  return raw
-    .replace(/đ/gi, "d")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
-
-function mixColor(a: [number, number, number], b: [number, number, number], t: number) {
-  const r = Math.round(a[0] + (b[0] - a[0]) * t);
-  const g = Math.round(a[1] + (b[1] - a[1]) * t);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
-  return `rgb(${r}, ${g}, ${bl})`;
-}
-
-const PRIMARY_LIGHT: [number, number, number] = [227, 242, 253]; // #e3f2fd
-const PRIMARY_DARK: [number, number, number] = [13, 71, 161]; // #0d47a1
-const NEUTRAL = "#eef1f3";
-
-type Pin = {
-  id: string;
-  name: string;
-  portions: number;
-  anomalyFlag: boolean;
-  xPct: number;
-  yPct: number;
+// 2 quan dao co san trong du lieu ban do nhung chi la vai cham nho -- ve rieng
+// cho ro (mau dam hon, vien day hon) va gan nhan ten. Toa do nhan theo don vi
+// viewBox 812x873 (Hoang Sa ~ x529-619 y374-445, Truong Sa ~ x381-812 y645-871).
+const ISLANDS: Record<string, { label: string; x: number; y: number }> = {
+  hoangsa: { label: "Quần đảo Hoàng Sa", x: 574, y: 362 },
+  truongsa: { label: "Quần đảo Trường Sa", x: 690, y: 712 },
 };
+
+function mix(a: [number, number, number], b: [number, number, number], t: number) {
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
+const THEMES = {
+  light: {
+    fill: (t: number) => mix([227, 242, 253], [13, 71, 161], t), // #e3f2fd -> #0d47a1
+    neutral: "#e6ebf0",
+    stroke: "#ffffff",
+    island: "#78909c",
+    islandText: "#546e7a",
+    halo: "#ffffff",
+    selected: "#ef6c00",
+  },
+  dark: {
+    fill: (t: number) => mix([201, 154, 66], [255, 212, 112], t), // vang dong -> vang sang theo so suat (mau dac, khong bi ngam xanh)
+    neutral: "rgba(255, 255, 255, 0.09)",
+    stroke: "rgba(255, 255, 255, 0.22)",
+    island: "rgba(255, 255, 255, 0.7)",
+    islandText: "rgba(255, 255, 255, 0.78)",
+    halo: "#0c3373",
+    selected: "#ffffff",
+  },
+} as const;
+
+type Pin = { id: string; datum: ProvinceDatum; xPct: number; yPct: number };
 
 export default function VietnamMap({
   data,
-  selectedProvince,
+  selectedProvince = null,
   onSelectProvince,
+  variant = "light",
+  pinLabel,
 }: {
   data: ProvinceDatum[];
-  selectedProvince: string | null;
-  onSelectProvince: (province: string) => void;
+  selectedProvince?: string | null;
+  /** Bo trong = ban do chi de xem (trang cong khai). */
+  onSelectProvince?: (province: string) => void;
+  variant?: "light" | "dark";
+  pinLabel?: (d: ProvinceDatum) => string;
 }) {
-  const byNormalizedName = new Map<string, ProvinceDatum>();
-  for (const d of data) byNormalizedName.set(normalizeName(d.province), d);
-
+  const theme = THEMES[variant];
+  const byName = new Map<string, ProvinceDatum>();
+  for (const d of data) byName.set(normalizeProvince(d.province), d);
   const maxPortions = Math.max(1, ...data.map((d) => d.portions));
+  const label = pinLabel ?? ((d: ProvinceDatum) => `${d.province} · ${d.portions.toLocaleString("vi-VN")}`);
+  const interactive = !!onSelectProvince;
 
   const [vbX, vbY, vbW, vbH] = vnMap.viewBox.split(/\s+/).map(Number);
   const pathRefs = useRef(new Map<string, SVGPathElement>());
@@ -68,16 +85,14 @@ export default function VietnamMap({
   useEffect(() => {
     const next: Pin[] = [];
     for (const loc of vnMap.locations) {
-      const matched = byNormalizedName.get(normalizeName(loc.name));
-      if (!matched || matched.portions <= 0) continue;
+      const matched = byName.get(normalizeProvince(loc.name));
+      if (!matched || (matched.portions <= 0 && !matched.locations)) continue;
       const el = pathRefs.current.get(loc.id);
       if (!el) continue;
       const box = el.getBBox();
       next.push({
         id: loc.id,
-        name: matched.province,
-        portions: matched.portions,
-        anomalyFlag: matched.anomalyFlag,
+        datum: matched,
         xPct: ((box.x + box.width / 2 - vbX) / vbW) * 100,
         yPct: ((box.y + box.height / 2 - vbY) / vbH) * 100,
       });
@@ -88,19 +103,20 @@ export default function VietnamMap({
   }, [data]);
 
   return (
-    <div className="relative">
-      <svg
-        viewBox={vnMap.viewBox}
-        role="img"
-        aria-label="Bản đồ Việt Nam theo tỉnh/thành"
-        className="w-full h-auto"
-      >
+    <div className={`vn-map vn-map-${variant}`}>
+      <svg viewBox={vnMap.viewBox} role="img" aria-label="Bản đồ Việt Nam theo tỉnh/thành, gồm quần đảo Hoàng Sa và Trường Sa" className="w-full h-auto">
         {vnMap.locations.map((loc) => {
-          const matched = byNormalizedName.get(normalizeName(loc.name));
-          const isSelected = matched && matched.province === selectedProvince;
-          const intensity = matched ? matched.portions / maxPortions : 0;
-          const fill = matched ? mixColor(PRIMARY_LIGHT, PRIMARY_DARK, intensity) : NEUTRAL;
-
+          const island = ISLANDS[loc.id];
+          if (island) {
+            return (
+              <path key={loc.id} d={loc.path} fill={theme.island} stroke={theme.island} strokeWidth={1.6} strokeLinejoin="round">
+                <title>{`${island.label} (Việt Nam)`}</title>
+              </path>
+            );
+          }
+          const matched = byName.get(normalizeProvince(loc.name));
+          const active = !!matched && (matched.portions > 0 || !!matched.locations);
+          const isSelected = !!matched && matched.province === selectedProvince;
           return (
             <path
               key={loc.id}
@@ -108,37 +124,55 @@ export default function VietnamMap({
                 if (el) pathRefs.current.set(loc.id, el);
               }}
               d={loc.path}
-              fill={fill}
-              stroke={isSelected ? "#ef6c00" : "#ffffff"}
+              fill={active ? theme.fill(matched!.portions / maxPortions) : theme.neutral}
+              stroke={isSelected ? theme.selected : theme.stroke}
               strokeWidth={isSelected ? 2 : 0.6}
-              className={matched ? "cursor-pointer" : undefined}
-              onClick={() => matched && onSelectProvince(matched.province)}
+              className={interactive && matched ? "cursor-pointer" : undefined}
+              onClick={interactive && matched ? () => onSelectProvince!(matched.province) : undefined}
             >
-              <title>
-                {loc.name}
-                {matched ? ` · ${matched.portions} suất${matched.anomalyFlag ? " · bất thường" : ""}` : " · chưa có dữ liệu"}
-              </title>
+              <title>{matched ? label(matched) : `${loc.name} · chưa có điểm bán`}</title>
             </path>
           );
         })}
+        {Object.entries(ISLANDS).map(([id, il]) => (
+          <text
+            key={id}
+            x={il.x}
+            y={il.y}
+            textAnchor="middle"
+            fontSize={17}
+            fontStyle="italic"
+            fontWeight={600}
+            fill={theme.islandText}
+            stroke={theme.halo}
+            strokeWidth={5}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            style={{ pointerEvents: "none" }}
+          >
+            {il.label}
+          </text>
+        ))}
       </svg>
 
-      {pins.map((p) => (
-        <button
-          key={p.id}
-          onClick={() => onSelectProvince(p.name)}
-          className="absolute flex flex-col items-start"
-          style={{ left: `${p.xPct}%`, top: `${p.yPct}%`, transform: "translate(-6px, -6px)" }}
-        >
-          <span
-            className="block w-3 h-3 rounded-full border-2 border-white shadow-[0_1px_4px_rgba(13,71,161,0.5)]"
-            style={{ background: p.anomalyFlag ? "var(--color-warn)" : "var(--color-primary-dark)" }}
-          />
-          <span className="mt-1 whitespace-nowrap rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-[var(--color-primary-dark)] shadow-[0_2px_8px_rgba(13,71,161,0.25)]">
-            {p.name} · {p.portions.toLocaleString("vi-VN")}
+      {pins.map((p) => {
+        const content = (
+          <>
+            <span className={`vn-pin-dot ${p.datum.anomalyFlag ? "is-flag" : ""}`} />
+            <span className="vn-pin-label">{label(p.datum)}</span>
+          </>
+        );
+        const style = { left: `${p.xPct}%`, top: `${p.yPct}%` };
+        return interactive ? (
+          <button key={p.id} type="button" className="vn-pin" style={style} onClick={() => onSelectProvince!(p.datum.province)}>
+            {content}
+          </button>
+        ) : (
+          <span key={p.id} className="vn-pin" style={style}>
+            {content}
           </span>
-        </button>
-      ))}
+        );
+      })}
     </div>
   );
 }

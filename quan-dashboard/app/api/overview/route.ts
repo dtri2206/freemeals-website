@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
-import { serviceRpc } from "@/lib/supabaseServer";
+import { serviceRpc, serviceSelect } from "@/lib/supabaseServer";
+import { vnToday } from "@/lib/vnTime";
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
+
+/** Canh bao khi 1 diem ban co NHIEU HON so suat vang lai nay trong 1 ngay. */
+const CASUAL_ALERT_THRESHOLD = 7;
+/** Che do "Tat ca": canh bao xet 30 ngay gan nhat (tinh ca hom nay). */
+const ALERT_RECENT_DAYS = 30;
 
 // Gia mac dinh toan quy, dung khi 1 diem ban chua duoc admin nhap gia rieng
 // (locations.meal_unit_price_vnd is null). Gia nay chi nam o bien moi truong
@@ -12,37 +18,34 @@ function defaultUnitPriceVnd(): number {
   return Number.isFinite(raw) && raw >= 0 ? raw : 0;
 }
 
-function currentVnMonthKey(): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Ho_Chi_Minh",
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(new Date());
-  const p = Object.fromEntries(parts.map((x) => [x.type, x.value])) as Record<string, string>;
-  return `${p.year}-${p.month}`;
-}
-
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// Ket qua cua public.dashboard_overview() (xem migration
-// 20261208000000_dashboard_aggregate_functions.sql). Postgres tra ve so suat
-// theo tung diem ban (ke ca diem active chua co suat nao) va da tinh san co
-// "bat thuong":
-//   toc do/ngay = suat truoc thang da chon / so ngay tu ngay hoat dong dau tien
-//   ky vong     = toc do/ngay x so ngay da qua cua thang da chon
-//   bat thuong  = lich su >= 14 ngay, ky vong >= 20 suat, lech > 50%.
+function addDays(day: string, n: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** "yyyy-MM-dd" gio VN -> moc ISO luc 00:00 gio VN. */
+function vnMidnightIso(day: string): string {
+  return new Date(`${day}T00:00:00+07:00`).toISOString();
+}
+
+// Ket qua cua public.dashboard_overview_v2() (migration
+// 20261219000000_overview_manual_totals_casual_public.sql): so suat quet QR
+// (meal) va suat vang lai (casual, 1 lan dang ky = 1 suat, giong bao cao xuat)
+// cua tung diem ban, theo thang da chon va tu khi thanh lap.
 type OverviewLocationRow = {
   code: string;
   name: string;
   province: string | null;
+  is_active: boolean;
   meal_unit_price_vnd: number | null;
-  month_portions: number;
-  cumulative_portions: number;
-  prior_portions: number;
+  month_meal: number;
+  month_casual: number;
+  cumulative_meal: number;
+  cumulative_casual: number;
   first_day: string | null;
-  history_days: number;
-  expected_portions: number | null;
-  anomaly_flag: boolean;
 };
 
 type DashboardOverview = {
@@ -52,7 +55,26 @@ type DashboardOverview = {
   locations: OverviewLocationRow[];
 };
 
-type Counter = { portions: number; amount: number };
+type ManualRow = {
+  id: number;
+  name: string;
+  province: string;
+  portions: number;
+  unit_price_vnd: number;
+  note: string | null;
+};
+
+type CasualRow = { location_code: string; phone: string | null; registered_at: string };
+
+type Counter = { portions: number; amount: number; casual: number };
+
+const zero = (): Counter => ({ portions: 0, amount: 0, casual: 0 });
+
+function addTo(target: Counter, c: Counter) {
+  target.portions += c.portions;
+  target.amount += c.amount;
+  target.casual += c.casual;
+}
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
@@ -63,90 +85,164 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ result: "error", message: "Không có quyền." }, { status: 403 });
   }
 
+  const today = vnToday();
   const { searchParams } = new URL(request.url);
   const monthParam = searchParams.get("month") ?? "";
-  const monthKey = MONTH_RE.test(monthParam) ? monthParam : currentVnMonthKey();
+  const isAllTime = !MONTH_RE.test(monthParam);
+  const monthKey = isAllTime ? today.slice(0, 7) : monthParam;
   const [yearStr, monthStr] = monthKey.split("-");
   const monthLabel = `Tháng ${Number(monthStr)}/${yearStr}`;
+
+  // Khung xet canh bao vang lai: thang da chon (toi het hom nay neu la thang
+  // hien tai), hoac 30 ngay gan nhat o che do "Tat ca".
+  const monthStart = `${monthKey}-01`;
+  const next = new Date(`${monthStart}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const nextMonthStart = next.toISOString().slice(0, 10);
+  const tomorrow = addDays(today, 1);
+  const alertFrom = isAllTime ? addDays(today, -(ALERT_RECENT_DAYS - 1)) : monthStart;
+  const alertToExclusive = isAllTime || nextMonthStart > tomorrow ? tomorrow : nextMonthStart;
 
   const defaultUnitPrice = defaultUnitPriceVnd();
 
   try {
-    const overview = await serviceRpc<DashboardOverview>("dashboard_overview", { p_month: monthKey });
+    const [overview, manualRows, casualRows] = await Promise.all([
+      serviceRpc<DashboardOverview>("dashboard_overview_v2", { p_month: monthKey }),
+      serviceSelect<ManualRow[]>(
+        "manual_location_totals",
+        "select=id,name,province,portions,unit_price_vnd,note&order=id.asc&limit=1000"
+      ),
+      alertFrom < alertToExclusive
+        ? serviceSelect<CasualRow[]>(
+            "casual_meal_signups",
+            [
+              "select=location_code,phone,registered_at",
+              `registered_at=gte.${encodeURIComponent(vnMidnightIso(alertFrom))}`,
+              `registered_at=lt.${encodeURIComponent(vnMidnightIso(alertToExclusive))}`,
+              "limit=50000",
+            ].join("&")
+          )
+        : Promise.resolve([] as CasualRow[]),
+    ]);
 
-    const toCounter = (portions: number, price: number): Counter => ({
-      portions,
-      amount: portions * price,
-    });
-
-    const provinceBuckets = new Map<
-      string,
-      {
-        province: string;
-        month: Counter;
-        cumulative: Counter;
-        anomalyFlag: boolean;
-        locations: {
-          code: string;
-          name: string;
-          unitPrice: number;
-          month: Counter;
-          cumulative: Counter;
-          anomalyFlag: boolean;
-          expectedPortions: number | null;
-          deviationPct: number | null;
-        }[];
+    // --- Canh bao: (ngay, diem ban) co > 7 suat vang lai ---------------------
+    const dayLoc = new Map<string, { day: string; code: string; count: number; phones: Set<string> }>();
+    for (const r of casualRows) {
+      const day = vnToday(new Date(r.registered_at));
+      const key = `${day}|${r.location_code}`;
+      let e = dayLoc.get(key);
+      if (!e) {
+        e = { day, code: r.location_code, count: 0, phones: new Set() };
+        dayLoc.set(key, e);
       }
-    >();
+      e.count += 1;
+      const phone = (r.phone ?? "").replace(/\D/g, "");
+      if (phone) e.phones.add(phone);
+    }
+    const locByCode = new Map(overview.locations.map((l) => [l.code, l]));
+    const alertCodes = new Set<string>();
+    const alertsByDay = new Map<string, { code: string; name: string; province: string; count: number; phones: number }[]>();
+    for (const e of dayLoc.values()) {
+      if (e.count <= CASUAL_ALERT_THRESHOLD) continue;
+      const loc = locByCode.get(e.code);
+      alertCodes.add(e.code);
+      const list = alertsByDay.get(e.day) ?? [];
+      list.push({
+        code: e.code,
+        name: loc?.name ?? e.code,
+        province: loc?.province?.trim() || UNASSIGNED_PROVINCE,
+        count: e.count,
+        phones: e.phones.size,
+      });
+      alertsByDay.set(e.day, list);
+    }
+    const alertDays = Array.from(alertsByDay.entries())
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([day, items]) => ({ day, items: items.sort((a, b) => b.count - a.count) }));
+    const alertDayCountByCode = new Map<string, number>();
+    for (const d of alertDays) for (const it of d.items) alertDayCountByCode.set(it.code, (alertDayCountByCode.get(it.code) ?? 0) + 1);
 
-    const fundMonth: Counter = { portions: 0, amount: 0 };
-    const fundCumulative: Counter = { portions: 0, amount: 0 };
+    // --- Gom theo tinh ---------------------------------------------------------
+    type LocOut = {
+      code: string;
+      name: string;
+      unitPrice: number;
+      isActive: boolean;
+      isManual: boolean;
+      note: string | null;
+      month: Counter;
+      cumulative: Counter;
+      anomalyFlag: boolean;
+      alertDays: number;
+    };
+    const buckets = new Map<string, { province: string; month: Counter; cumulative: Counter; anomalyFlag: boolean; locations: LocOut[] }>();
+    const bucketOf = (province: string) => {
+      let b = buckets.get(province);
+      if (!b) {
+        b = { province, month: zero(), cumulative: zero(), anomalyFlag: false, locations: [] };
+        buckets.set(province, b);
+      }
+      return b;
+    };
+
+    const fundMonth = zero();
+    const fundCumulative = zero();
+    let manualPortions = 0;
+    let manualAmount = 0;
 
     for (const loc of overview.locations) {
       const unitPrice = loc.meal_unit_price_vnd ?? defaultUnitPrice;
-      const province = loc.province?.trim() || UNASSIGNED_PROVINCE;
-      const monthPortions = Number(loc.month_portions);
-      const cumulativePortions = Number(loc.cumulative_portions);
+      const monthCasual = Number(loc.month_casual);
+      const cumCasual = Number(loc.cumulative_casual);
+      const monthPortions = Number(loc.month_meal) + monthCasual;
+      const cumPortions = Number(loc.cumulative_meal) + cumCasual;
+      const month: Counter = { portions: monthPortions, amount: monthPortions * unitPrice, casual: monthCasual };
+      const cumulative: Counter = { portions: cumPortions, amount: cumPortions * unitPrice, casual: cumCasual };
+      addTo(fundMonth, month);
+      addTo(fundCumulative, cumulative);
 
-      fundMonth.portions += monthPortions;
-      fundMonth.amount += monthPortions * unitPrice;
-      fundCumulative.portions += cumulativePortions;
-      fundCumulative.amount += cumulativePortions * unitPrice;
-
-      let bucket = provinceBuckets.get(province);
-      if (!bucket) {
-        bucket = {
-          province,
-          month: { portions: 0, amount: 0 },
-          cumulative: { portions: 0, amount: 0 },
-          anomalyFlag: false,
-          locations: [],
-        };
-        provinceBuckets.set(province, bucket);
-      }
-      bucket.month.portions += monthPortions;
-      bucket.month.amount += monthPortions * unitPrice;
-      bucket.cumulative.portions += cumulativePortions;
-      bucket.cumulative.amount += cumulativePortions * unitPrice;
-      bucket.anomalyFlag = bucket.anomalyFlag || loc.anomaly_flag;
-      bucket.locations.push({
+      const b = bucketOf(loc.province?.trim() || UNASSIGNED_PROVINCE);
+      addTo(b.month, month);
+      addTo(b.cumulative, cumulative);
+      const flagged = alertCodes.has(loc.code);
+      b.anomalyFlag ||= flagged;
+      b.locations.push({
         code: loc.code,
         name: loc.name,
         unitPrice,
-        month: toCounter(monthPortions, unitPrice),
-        cumulative: toCounter(cumulativePortions, unitPrice),
-        anomalyFlag: loc.anomaly_flag,
-        // Du kien thang nay theo toc do trung binh truoc do (xem quy tac o tren) +
-        // muc lech %, de UI giai thich vi sao bi danh dau "bat thuong".
-        expectedPortions: loc.expected_portions === null ? null : Number(loc.expected_portions),
-        deviationPct:
-          loc.expected_portions && Number(loc.expected_portions) > 0
-            ? Math.round(((monthPortions - Number(loc.expected_portions)) / Number(loc.expected_portions)) * 100)
-            : null,
+        isActive: loc.is_active,
+        isManual: false,
+        note: null,
+        month,
+        cumulative,
+        anomalyFlag: flagged,
+        alertDays: alertDayCountByCode.get(loc.code) ?? 0,
       });
     }
 
-    const provinces = Array.from(provinceBuckets.values())
+    // Diem da ngung nhap tay: chi cong vao "tu khi thanh lap", khong vao thang.
+    for (const m of manualRows) {
+      const cumulative: Counter = { portions: m.portions, amount: m.portions * m.unit_price_vnd, casual: 0 };
+      manualPortions += m.portions;
+      manualAmount += cumulative.amount;
+      addTo(fundCumulative, cumulative);
+      const b = bucketOf(m.province.trim() || UNASSIGNED_PROVINCE);
+      addTo(b.cumulative, cumulative);
+      b.locations.push({
+        code: `manual-${m.id}`,
+        name: m.name,
+        unitPrice: m.unit_price_vnd,
+        isActive: false,
+        isManual: true,
+        note: m.note,
+        month: zero(),
+        cumulative,
+        anomalyFlag: false,
+        alertDays: 0,
+      });
+    }
+
+    const provinces = Array.from(buckets.values())
       .map((b) => ({
         province: b.province,
         portions: b.month.portions,
@@ -154,14 +250,16 @@ export async function GET(request: NextRequest) {
         cumulativePortions: b.cumulative.portions,
         cumulativeAmount: b.cumulative.amount,
         anomalyFlag: b.anomalyFlag,
-        locations: b.locations.sort((a, b2) => b2.month.portions - a.month.portions),
+        locations: b.locations.sort((x, y) => y.month.portions - x.month.portions),
       }))
       .sort((a, b) => b.portions - a.portions);
 
     // Ngay quy bat dau hoat dong = ngay co suat an dau tien o bat ky diem nao.
     const firstDays = overview.locations.map((l) => l.first_day).filter((d): d is string => !!d).sort();
     const projectStart = firstDays[0] ?? null;
-    const servedLocations = overview.locations.filter((l) => Number(l.cumulative_portions) > 0).length;
+    const servedLocations =
+      overview.locations.filter((l) => Number(l.cumulative_meal) + Number(l.cumulative_casual) > 0).length +
+      manualRows.filter((m) => m.portions > 0).length;
 
     return NextResponse.json({
       result: "success",
@@ -173,7 +271,14 @@ export async function GET(request: NextRequest) {
       unitPriceVnd: defaultUnitPrice,
       fundTotal: fundMonth,
       fundCumulative,
+      manualTotal: { portions: manualPortions, amount: manualAmount, entries: manualRows.length },
       provinces,
+      alerts: {
+        threshold: CASUAL_ALERT_THRESHOLD,
+        from: alertFrom,
+        to: addDays(alertToExclusive, -1),
+        days: alertDays,
+      },
       serverTime: new Date().toISOString(),
     });
   } catch (err) {

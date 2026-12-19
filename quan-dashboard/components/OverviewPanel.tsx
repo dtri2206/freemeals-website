@@ -3,22 +3,28 @@
 import { useMemo, useState } from "react";
 import VietnamMap from "@/components/VietnamMap";
 import LocationPriceEditor from "@/components/LocationPriceEditor";
+import ManualLocationsEditor from "@/components/ManualLocationsEditor";
 import Dropdown from "@/components/Dropdown";
 import { useCachedJson } from "@/components/useCachedJson";
 
-type Counter = { portions: number; amount: number };
+/** portions da gom ca suat vang lai (casual = phan vang lai trong do). */
+type Counter = { portions: number; amount: number; casual: number };
 
 type LocationRow = {
   code: string;
   name: string;
+  isActive: boolean;
+  /** Diem da ngung, so suat do admin nhap tay (chi co so lieu tu khi thanh lap). */
+  isManual: boolean;
+  note: string | null;
   month: Counter;
   cumulative: Counter;
+  /** Co it nhat 1 ngay vang lai > nguong trong khung canh bao. */
   anomalyFlag: boolean;
-  /** Suat du kien thang da chon theo toc do trung binh truoc do. */
-  expectedPortions: number | null;
-  /** % lech so voi du kien (duong = nhieu hon). */
-  deviationPct: number | null;
+  alertDays: number;
 };
+
+type AlertItem = { code: string; name: string; province: string; count: number; phones: number };
 
 type ProvinceRow = {
   province: string;
@@ -39,7 +45,9 @@ type OverviewState = {
   unitPriceVnd: number;
   fundTotal: Counter;
   fundCumulative: Counter;
+  manualTotal: { portions: number; amount: number; entries: number };
   provinces: ProvinceRow[];
+  alerts: { threshold: number; from: string; to: string; days: { day: string; items: AlertItem[] }[] };
 };
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
@@ -59,13 +67,24 @@ function foldVi(s: string) {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
-function deviationText(pct: number) {
-  return pct >= 0 ? `Tăng ${pct}% so với dự kiến` : `Giảm ${Math.abs(pct)}% so với dự kiến`;
-}
-
 function vnDate(iso: string) {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
+}
+
+function shortDate(iso: string) {
+  const [, m, d] = iso.split("-");
+  return `${d}/${m}`;
+}
+
+function weekdayShort(iso: string) {
+  return new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" })
+    .format(new Date(`${iso}T00:00:00Z`))
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
+function casualNote(c: Counter) {
+  return c.casual > 0 ? `gồm ${c.casual.toLocaleString("vi-VN")} suất vãng lai` : "";
 }
 
 function currentVnMonthKey(): string {
@@ -104,6 +123,7 @@ export default function OverviewPanel() {
   const [period, setPeriod] = useState<string>(ALL_TIME);
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
   const [showPriceEditor, setShowPriceEditor] = useState(false);
+  const [showManualEditor, setShowManualEditor] = useState(false);
   const [locQuery, setLocQuery] = useState("");
   const [showIdle, setShowIdle] = useState(false);
 
@@ -148,7 +168,8 @@ export default function OverviewPanel() {
     .filter((l) => !q || foldVi(l.name).includes(q))
     .sort((a, b) => locValue(b) - locValue(a));
   const activeLocations = listLocations.filter((l) => locValue(l) > 0);
-  const idleLocations = listLocations.filter((l) => locValue(l) === 0);
+  // "Chua co suat an" chi tinh diem dang hoat dong -- diem da ngung/nhap tay khong co so lieu theo thang.
+  const idleLocations = listLocations.filter((l) => locValue(l) === 0 && l.isActive && !l.isManual);
   const listTotal = activeLocations.reduce(
     (acc, l) => {
       const c = isAll ? l.cumulative : l.month;
@@ -156,9 +177,9 @@ export default function OverviewPanel() {
     },
     { portions: 0, amount: 0 }
   );
-  const anomalyLocations = allLocations
-    .filter((l) => l.anomalyFlag)
-    .sort((a, b) => Math.abs(b.deviationPct ?? 0) - Math.abs(a.deviationPct ?? 0));
+  const alertDays = state?.alerts.days ?? [];
+  const alertCount = alertDays.reduce((n, d) => n + d.items.length, 0);
+  const alertRange = state ? `${vnDate(state.alerts.from)} – ${vnDate(state.alerts.to)}` : "";
   const rankedProvinces = state?.provinces.slice().sort((a, b) => provinceValue(b) - provinceValue(a)) ?? [];
   const provinceOptions = [
     { value: "", label: "Tất cả tỉnh" },
@@ -220,13 +241,17 @@ export default function OverviewPanel() {
                   <p className="glass-label">Tổng suất ăn từ khi thành lập</p>
                 </div>
                 <p className="glass-value mono">{state.fundCumulative.portions.toLocaleString("vi-VN")}</p>
-                {daysSinceStart > 0 && (
-                  <p className="card-tag" style={{ margin: 0 }}>
-                    {daysSinceStart} ngày · TB{" "}
-                    {(state.fundCumulative.portions / daysSinceStart).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}{" "}
-                    suất/ngày
-                  </p>
-                )}
+                <p className="card-tag" style={{ margin: 0 }}>
+                  {[
+                    casualNote(state.fundCumulative),
+                    state.manualTotal.portions > 0
+                      ? `${state.manualTotal.portions.toLocaleString("vi-VN")} suất nhập tay`
+                      : "",
+                    daysSinceStart > 0 ? `${daysSinceStart} ngày` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
               </article>
               <article className="glass-chip">
                 <p className="chip-label">Tổng tiền từ khi thành lập</p>
@@ -250,9 +275,12 @@ export default function OverviewPanel() {
                 <p className="glass-value mono">{state.fundTotal.portions.toLocaleString("vi-VN")}</p>
                 {state.daysElapsed > 0 && (
                   <p className="card-tag" style={{ margin: 0 }}>
-                    {state.daysElapsed} ngày · TB{" "}
-                    {(state.fundTotal.portions / state.daysElapsed).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}{" "}
-                    suất/ngày
+                    {[
+                      casualNote(state.fundTotal),
+                      `${state.daysElapsed} ngày · TB ${(state.fundTotal.portions / state.daysElapsed).toLocaleString("vi-VN", { maximumFractionDigits: 1 })} suất/ngày`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
               </article>
@@ -346,13 +374,19 @@ export default function OverviewPanel() {
                             <span className="loc-name" title={loc.name}>
                               {loc.name}
                             </span>
-                            {!selectedProvince && <span className="loc-sub">{loc.province}</span>}
-                            {loc.anomalyFlag && loc.deviationPct !== null && (
-                              <span
-                                className="loc-flag"
-                                title={`${state.monthLabel}: ${loc.month.portions} suất, dự kiến khoảng ${Math.round(loc.expectedPortions ?? 0)} suất`}
-                              >
-                                {deviationText(loc.deviationPct)}
+                            {loc.isManual ? (
+                              <span className="loc-badge">Đã ngừng · nhập tay</span>
+                            ) : (
+                              !loc.isActive && <span className="loc-badge">Đã ngừng</span>
+                            )}
+                            {(!selectedProvince || main.casual > 0) && (
+                              <span className="loc-sub">
+                                {[!selectedProvince ? loc.province : "", casualNote(main)].filter(Boolean).join(" · ")}
+                              </span>
+                            )}
+                            {loc.anomalyFlag && (
+                              <span className="loc-flag" title={`Số ngày có trên ${state.alerts.threshold} suất vãng lai, ${alertRange}`}>
+                                {loc.alertDays} ngày vãng lai &gt; {state.alerts.threshold}
                               </span>
                             )}
                           </td>
@@ -387,47 +421,73 @@ export default function OverviewPanel() {
 
           <article className="card" style={{ marginTop: 20 }}>
             <div className="card-top">
-              <p className="card-title">
-                Điểm bán bất thường trong {state.monthLabel.toLowerCase()}
-              </p>
+              <p className="card-title">Cảnh báo suất vãng lai</p>
+              <span className="card-tag">{alertRange}</span>
             </div>
             <p className="anomaly-note">
-              Số dự kiến = trung bình mỗi ngày của điểm bán trước tháng này, nhân với số ngày đã qua trong tháng. Điểm bán
-              lệch quá 50% so với dự kiến sẽ hiện ở đây (chỉ xét điểm đã hoạt động từ 14 ngày và dự kiến từ 20 suất). Tăng
-              mạnh thường là do quán đông khách lên, nên đây là gợi ý để kiểm tra, không có nghĩa là sai.
+              Liệt kê từng ngày có điểm bán ghi nhận <strong>trên {state.alerts.threshold} suất vãng lai</strong> (khách
+              đăng ký mới, mỗi lượt đăng ký tính 1 suất). Cột “SĐT khác nhau” giúp nhận ra nhiều lượt dùng chung một số
+              điện thoại. Đây là gợi ý để kiểm tra, không có nghĩa là sai.
+              {isAll ? " Đang xem 30 ngày gần nhất; chọn tháng ở trên để xem tháng khác." : ""}
             </p>
-            {anomalyLocations.length === 0 ? (
-              <p className="loc-empty">Không có điểm bán nào lệch quá 50% trong {state.monthLabel.toLowerCase()}.</p>
+            {alertDays.length === 0 ? (
+              <p className="loc-empty">
+                Không có ngày nào vượt {state.alerts.threshold} suất vãng lai trong khoảng {alertRange}.
+              </p>
             ) : (
-              <div className="loc-scroll" style={{ maxHeight: "none" }}>
-                <table className="loc-table">
-                  <thead>
-                    <tr>
-                      <th>Điểm bán</th>
-                      <th className="num">Thực tế</th>
-                      <th className="num col-exp">Dự kiến</th>
-                      <th className="num">Lệch</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {anomalyLocations.map((loc) => (
-                      <tr key={loc.code}>
-                        <td>
-                          <span className="loc-name">{loc.name}</span>
-                          <span className="loc-sub">{loc.province}</span>
-                        </td>
-                        <td className="num mono strong">{loc.month.portions.toLocaleString("vi-VN")}</td>
-                        <td className="num mono col-exp">{Math.round(loc.expectedPortions ?? 0).toLocaleString("vi-VN")}</td>
-                        <td className="num mono warn">
-                          {(loc.deviationPct ?? 0) >= 0 ? "+" : "−"}
-                          {Math.abs(loc.deviationPct ?? 0)}%
-                        </td>
+              <>
+                <p className="loc-summary">
+                  {alertCount} lượt cảnh báo trong {alertDays.length} ngày
+                </p>
+                <div className="loc-scroll alert-scroll">
+                  <table className="loc-table">
+                    <thead>
+                      <tr>
+                        <th>Điểm bán</th>
+                        <th className="num">Vãng lai</th>
+                        <th className="num">SĐT khác nhau</th>
                       </tr>
+                    </thead>
+                    {alertDays.map((d) => (
+                      <tbody key={d.day}>
+                        <tr className="alert-day-row">
+                          <th colSpan={3} scope="rowgroup">
+                            {weekdayShort(d.day)}, {shortDate(d.day)}
+                          </th>
+                        </tr>
+                        {d.items.map((it) => (
+                          <tr key={it.code}>
+                            <td>
+                              <span className="loc-name">{it.name}</span>
+                              <span className="loc-sub">{it.province}</span>
+                            </td>
+                            <td className="num mono strong warn">{it.count}</td>
+                            <td className={`num mono ${it.phones * 2 <= it.count ? "warn" : ""}`}>{it.phones}</td>
+                          </tr>
+                        ))}
+                      </tbody>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </table>
+                </div>
+              </>
             )}
+          </article>
+
+          <article className="card" style={{ marginTop: 20 }}>
+            <div className="card-top">
+              <p className="card-title">Điểm bán đã ngừng hợp tác (nhập tay)</p>
+              <button onClick={() => setShowManualEditor((v) => !v)} className="view-all">
+                {showManualEditor ? "Thu gọn ▲" : "Quản lý ▼"}
+              </button>
+            </div>
+            {!showManualEditor && (
+              <p className="loc-summary" style={{ margin: 0 }}>
+                {state.manualTotal.entries > 0
+                  ? `${state.manualTotal.entries} điểm · ${state.manualTotal.portions.toLocaleString("vi-VN")} suất · ${formatVnd(state.manualTotal.amount)} (đã cộng vào tổng từ khi thành lập)`
+                  : "Chưa nhập điểm nào. Bấm “Quản lý” để thêm số suất và đơn giá của điểm đã ngừng."}
+              </p>
+            )}
+            {showManualEditor && <ManualLocationsEditor defaultUnitPriceVnd={state.unitPriceVnd} onSaved={refresh} />}
           </article>
 
           <article className="card" style={{ marginTop: 20 }}>

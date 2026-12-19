@@ -6,6 +6,7 @@ type LocationPriceRow = {
   code: string;
   name: string;
   meal_unit_price_vnd: number | null;
+  is_active?: boolean;
 };
 
 export default function LocationPriceEditor({
@@ -21,7 +22,7 @@ export default function LocationPriceEditor({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/locations", { cache: "no-store" })
+    fetch("/api/locations?all=1", { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (data.result === "success") {
@@ -59,7 +60,7 @@ export default function LocationPriceEditor({
       const data = await res.json();
       if (data.result === "success") {
         setLocations((prev) =>
-          prev ? prev.map((l) => (l.code === code ? data.location : l)) : prev
+          prev ? prev.map((l) => (l.code === code ? { ...l, ...data.location } : l)) : prev
         );
         onSaved();
       } else {
@@ -84,7 +85,10 @@ export default function LocationPriceEditor({
         <div className="divide-y divide-[var(--color-border)]">
           {locations.map((loc) => (
             <div key={loc.code} className="py-3 flex items-center gap-3">
-              <div className="flex-1 font-semibold">{loc.name}</div>
+              <div className="flex-1 font-semibold">
+                {loc.name}
+                {loc.is_active === false && <span className="loc-badge">Đã ngừng</span>}
+              </div>
               <input
                 type="number"
                 min={0}

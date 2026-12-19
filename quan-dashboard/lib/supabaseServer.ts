@@ -203,3 +203,48 @@ export async function servicePatch<T>(
   }
   return res.json();
 }
+
+/** INSERT qua PostgREST bằng service_role key, trả về các dòng vừa tạo. */
+export async function serviceInsert<T>(path: string, query: string, body: Record<string, unknown>): Promise<T> {
+  const url = requireEnv("SUPABASE_URL");
+  const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+
+  const res = await fetch(`${url}/rest/v1/${path}${query ? `?${query}` : ""}`, {
+    method: "POST",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`POST ${path} -> HTTP ${res.status}: ${await res.text()}`);
+  }
+  return res.json();
+}
+
+/** DELETE qua PostgREST bằng service_role key. query BẮT BUỘC có điều kiện lọc (vd id=eq.5), trả về các dòng đã xóa. */
+export async function serviceDelete<T>(path: string, query: string): Promise<T> {
+  if (!query.includes("=")) throw new Error("serviceDelete cần điều kiện lọc.");
+  const url = requireEnv("SUPABASE_URL");
+  const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
+
+  const res = await fetch(`${url}/rest/v1/${path}?${query}`, {
+    method: "DELETE",
+    headers: {
+      apikey: serviceKey,
+      Authorization: `Bearer ${serviceKey}`,
+      Prefer: "return=representation",
+    },
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`DELETE ${path} -> HTTP ${res.status}: ${await res.text()}`);
+  }
+  return res.json();
+}

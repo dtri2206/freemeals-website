@@ -61,6 +61,11 @@ function vnTodayClient() {
   return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** Ngay hom qua theo gio VN, dang "yyyy-MM-dd". */
+function vnYesterdayClient() {
+  return new Date(Date.now() + 7 * 60 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** Gio (0-23) theo gio VN cua 1 moc ISO. */
 function vnHourOf(iso: string) {
   return new Date(new Date(iso).getTime() + 7 * 60 * 60 * 1000).getUTCHours();
@@ -107,8 +112,9 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
   // bo state nay + <CasualMealsCard /> khi het dot khuyen mai. null = chua tai xong.
   const [casualCount, setCasualCount] = useState<number | null>(null);
   const [selectedLocation, setSelectedLocation] = useState("");
-  // "" = hom nay (server tu tinh theo gio VN, qua 00:00 tu sang ngay moi).
-  const [selectedDate, setSelectedDate] = useState("");
+  // Mac dinh xem HOM QUA: so lieu hom nay bat dau lai tu 0 luc 00:00 nen ca
+  // buoi sang gan nhu trong. "" = hom nay (server tu tinh theo gio VN).
+  const [selectedDate, setSelectedDate] = useState(vnYesterdayClient);
 
   const { data: locData } = useCachedJson<{ locations: LocationOption[] }>(isAdmin ? "/api/locations" : null);
   const locationOptions = useMemo(
@@ -120,7 +126,9 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
   );
 
   const today = vnTodayClient();
+  const yesterday = vnYesterdayClient();
   const isToday = !selectedDate || selectedDate === today;
+  const isYesterday = selectedDate === yesterday;
   const locationParam = isAdmin && selectedLocation ? selectedLocation : "";
 
   // Danh sach quet cua 1 ngay tron (00:00 -> 24:00 gio VN). Chi tu lam moi
@@ -169,6 +177,12 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
   const vsYesterday = sameTime ? "so với cùng giờ hôm qua" : "so với hôm qua";
   const todayDelta =
     isToday && stats ? pctDelta(stats.today.portions, (stats.yesterdayUntilNow ?? stats.yesterday).portions) : null;
+  // Xem ngay cu: so voi ngay lien truoc (lay tu xu huong 7 ngay, cung nguon meal_log).
+  const pastDelta = (() => {
+    if (isToday || !stats) return null;
+    const i = stats.dayTrend.findIndex((d) => d.day === shownDay);
+    return i > 0 ? pctDelta(stats.dayTrend[i].portions, stats.dayTrend[i - 1].portions) : null;
+  })();
   const membersDelta =
     isToday && stats
       ? pctDelta(stats.activeMembersToday, stats.activeMembersYesterdayUntilNow ?? stats.activeMembersYesterday)
@@ -176,7 +190,7 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
 
   const hoursShown = isToday ? hourly.slice(0, currentVnHour() + 1) : hourly;
   const showProvinceDonut = isToday && isAdmin && !locationParam && !!stats?.todayProvinceTotals?.length;
-  const dayWord = isToday ? "hôm nay" : `ngày ${formatDay(shownDay)}`;
+  const dayWord = isToday ? "hôm nay" : isYesterday ? "hôm qua" : `ngày ${formatDay(shownDay)}`;
 
   return (
     <div>
@@ -200,6 +214,14 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
         </div>
 
         <div className="hero-controls">
+          <div className="day-quick" role="group" aria-label="Chọn nhanh ngày">
+            <button type="button" aria-pressed={isYesterday} onClick={() => setSelectedDate(yesterday)}>
+              Hôm qua
+            </button>
+            <button type="button" aria-pressed={isToday} onClick={() => setSelectedDate("")}>
+              Hôm nay
+            </button>
+          </div>
           <label className="pill-select day-field">
             Ngày
             <input
@@ -209,11 +231,6 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
               onChange={(e) => setSelectedDate(!e.target.value || e.target.value === today ? "" : e.target.value)}
             />
           </label>
-          {!isToday && (
-            <button type="button" className="hero-btn" onClick={() => setSelectedDate("")}>
-              Về hôm nay
-            </button>
-          )}
           {isAdmin && (
             <Dropdown
               value={selectedLocation}
@@ -232,6 +249,11 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
               {todayDelta && (
                 <span className={`glass-delta ${todayDelta.up ? "" : "down"}`} title={vsYesterday}>
                   {todayDelta.text}
+                </span>
+              )}
+              {pastDelta && (
+                <span className={`glass-delta ${pastDelta.up ? "" : "down"}`} title="so với ngày liền trước">
+                  {pastDelta.text}
                 </span>
               )}
             </div>
@@ -358,7 +380,7 @@ export default function TrackingPanel({ isAdmin }: { isAdmin: boolean }) {
           onCountChange={setCasualCount}
           isAdmin={isAdmin}
           locationFilter={selectedLocation}
-          date={selectedDate}
+          date={isToday ? "" : selectedDate}
         />
       </div>
       {!!casualCount && (

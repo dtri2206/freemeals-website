@@ -1,30 +1,31 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
+import { getPublicOverview } from "@/lib/publicOverview";
 import LoginForm from "@/components/LoginForm";
-import BrandMark from "@/components/BrandMark";
+import BrandLogo from "@/components/BrandLogo";
+import PublicPresence from "@/components/PublicPresence";
 
 export default async function HomePage() {
   const session = await getSession();
   if (session) redirect("/dashboard");
 
+  // So lieu cong khai (theo tinh, khong tien) -- cache 5 phut tren server.
+  const presence = await getPublicOverview();
+
   return (
     <div className="login-shell">
-      {/* Ben trai (may tinh) / dai tren cung (dien thoai): cung tong navy voi sidebar dashboard. */}
+      {/* May tinh: cot trai navy (logo + ban do cong khai).
+          Dien thoai: logo o dai tren, form, roi ban do o duoi (xem CSS order). */}
       <aside className="login-aside">
         <div className="login-brand">
-          <BrandMark />
+          <BrandLogo className="brand-logo-login" priority />
           <span className="brand-text">
-            <span className="brand-name">Mì Sài Gòn 0đ</span>
-            <span className="brand-sub">Quỹ Bông Sen</span>
+            <span className="brand-name">Quỹ Bông Sen</span>
+            <span className="brand-sub">Chương trình từ thiện Mì Sài Gòn 0đ</span>
           </span>
         </div>
 
-        <div className="login-hero">
-          <h1 className="login-hero-title">Dashboard quán</h1>
-          <p className="login-hero-text">
-            Theo dõi suất ăn trong ngày, xem thống kê và xuất báo cáo cho từng điểm bán của chương trình.
-          </p>
-        </div>
+        <PublicPresence data={presence} />
 
         <p className="login-aside-foot">Chương trình từ thiện Mì Sài Gòn 0đ &copy; 2026</p>
       </aside>

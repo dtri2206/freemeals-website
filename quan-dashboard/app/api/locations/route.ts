@@ -11,7 +11,7 @@ type LocationRow = {
   meal_unit_price_vnd: number | null;
 };
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ result: "error", message: "Chưa đăng nhập." }, { status: 401 });
@@ -20,10 +20,15 @@ export async function GET() {
     return NextResponse.json({ result: "error", message: "Không có quyền." }, { status: 403 });
   }
 
+  // ?all=1 (o nhap don gia, tab Tong quan): them ca diem DA NGUNG (is_active=false)
+  // de admin van dat duoc gia cho phan suat da quet truoc khi ngung hop tac.
+  const includeInactive = new URL(request.url).searchParams.get("all") === "1";
   try {
     const rows = await serviceSelect<LocationRow[]>(
       "locations",
-      "select=code,name,meal_unit_price_vnd&is_active=eq.true&order=name.asc"
+      includeInactive
+        ? "select=code,name,meal_unit_price_vnd,is_active&order=is_active.desc,name.asc"
+        : "select=code,name,meal_unit_price_vnd&is_active=eq.true&order=name.asc"
     );
     return NextResponse.json({ result: "success", locations: rows });
   } catch (err) {

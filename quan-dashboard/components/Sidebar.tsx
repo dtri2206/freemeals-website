@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import BrandMark from "@/components/BrandMark";
+import BrandLogo from "@/components/BrandLogo";
 
 export type DashboardTab = "tracking" | "report" | "stats" | "overview";
 
@@ -145,8 +145,8 @@ export default function Sidebar({
             />
           </svg>
         </button>
-        <BrandMark />
-        <span className="brand-name">Mì Sài Gòn 0đ</span>
+        <BrandLogo className="brand-logo-sm" />
+        <span className="topbar-sub">Quỹ Bông Sen</span>
       </div>
 
       <div
@@ -158,12 +158,9 @@ export default function Sidebar({
         className={`sidebar no-print ${open ? "open" : ""}`}
         aria-label="Điều hướng chính"
       >
-        <div className="brand">
-          <BrandMark />
-          <span className="brand-text">
-            <span className="brand-name">Mì Sài Gòn 0đ</span>
-            <span className="brand-sub">Quỹ Bông Sen</span>
-          </span>
+        <div className="brand brand-stacked">
+          <BrandLogo priority />
+          <span className="brand-sub">Quỹ Bông Sen · Dashboard quán</span>
         </div>
 
         <div className="sidebar-nav">

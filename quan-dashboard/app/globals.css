@@ -1220,7 +1220,7 @@ a {
 /* ==== Trang dang nhap (login): chia doi (may tinh) / dai navy + form (dien thoai) ==== */
 .login-shell {
   display: grid;
-  grid-template-columns: minmax(360px, 5fr) 7fr;
+  grid-template-columns: minmax(460px, 7fr) minmax(380px, 5fr);
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
@@ -1231,9 +1231,8 @@ a {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  padding: 32px 40px;
+  gap: 24px;
+  padding: 28px 40px 24px;
   color: #fff;
   background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
 }
@@ -1255,31 +1254,14 @@ a {
 .login-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 .login-brand .brand-name {
   color: #fff;
-}
-.login-hero {
-  max-width: 440px;
-  margin: 0 auto;
-  text-align: center;
-}
-.login-hero-title {
-  font-size: 40px;
-  line-height: 1.15;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-.login-hero-text {
-  margin-top: 12px;
-  font-size: 15.5px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.78);
-  text-wrap: pretty;
+  font-size: 16px;
 }
 .login-aside-foot {
+  margin-top: auto;
   text-align: center;
   font-size: 12.5px;
   color: rgba(255, 255, 255, 0.55);
@@ -1430,24 +1412,31 @@ a {
 }
 
 @media (max-width: 860px) {
+  /* Dien thoai: dai navy co logo -> form noi len -> ban do cong khai -> chan trang.
+     aside "display: contents" de cac khoi con xep thu tu cung voi form (order). */
   .login-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    display: flex;
+    flex-direction: column;
+    background: var(--background);
   }
   .login-aside {
-    padding: 20px 20px 52px;
+    display: contents;
   }
-  /* Dien thoai: dai navy chi giu logo; "Dashboard quan" chuyen xuong phu de cua form. */
-  .login-hero,
-  .login-aside-foot {
+  .login-aside::after {
     display: none;
+  }
+  .login-brand {
+    order: 0;
+    padding: 16px 20px 52px;
+    background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
   }
   .login-sub-app {
     display: inline;
   }
   .login-main {
+    order: 1;
     align-items: flex-start;
-    padding: 0 16px 32px;
+    padding: 0 16px 24px;
   }
   /* Form noi len, de mot phan len dai navy. */
   .login-panel {
@@ -1457,4 +1446,389 @@ a {
     border-radius: 18px;
     box-shadow: 0 18px 40px -24px rgba(10, 42, 86, 0.45);
   }
+  .presence {
+    order: 2;
+    margin: 0 16px;
+    padding: 20px 16px 18px;
+    border-radius: 18px;
+    background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
+    color: #fff;
+  }
+  .login-aside-foot {
+    order: 3;
+    padding: 18px 16px 24px;
+    color: #6b7686;
+  }
+}
+
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12b) ==== */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: #fffaf0;
+  border-radius: 14px;
+  box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(212, 160, 58, 0.35);
+}
+.brand-logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.brand-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 0 4px 22px;
+}
+.brand-stacked .brand-logo {
+  padding: 10px 34px;
+}
+.brand-stacked .brand-sub {
+  text-align: center;
+}
+.brand-logo-sm {
+  width: 52px;
+  padding: 3px 5px;
+  border-radius: 9px;
+}
+.topbar-sub {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+.brand-logo-login {
+  width: 92px;
+  padding: 6px 9px;
+}
+
+/* ==== Ban do Viet Nam (VietnamMap) ==== */
+.vn-map {
+  position: relative;
+}
+.vn-pin {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  transform: translate(-6px, -6px);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: default;
+}
+button.vn-pin {
+  cursor: pointer;
+}
+.vn-pin-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: var(--color-primary-dark);
+  box-shadow: 0 1px 4px rgba(13, 71, 161, 0.5);
+}
+.vn-pin-dot.is-flag {
+  background: var(--color-warn);
+}
+.vn-pin-label {
+  margin-top: 4px;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: #fff;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-primary-dark);
+  box-shadow: 0 2px 8px rgba(13, 71, 161, 0.25);
+}
+.vn-map-dark .vn-pin-dot {
+  background: #f6c45c;
+  border-color: #0a2a56;
+  box-shadow: 0 0 0 4px rgba(246, 196, 92, 0.25);
+}
+.vn-map-dark .vn-pin-label {
+  background: rgba(10, 42, 86, 0.88);
+  color: #fff;
+  border: 1px solid rgba(246, 196, 92, 0.55);
+  box-shadow: none;
+}
+
+/* ==== Khoi cong khai "da co mat tai" (trang dang nhap) ==== */
+.presence {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.presence-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f6c45c;
+}
+.presence-title {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.presence-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.presence-stats > div {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.presence-stats dt {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.presence-stats dd {
+  margin-top: 2px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.presence-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(170px, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.presence-map {
+  max-width: 500px;
+  width: 100%;
+  margin: 0 auto;
+}
+.presence-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.presence-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border-left: 3px solid #f6c45c;
+}
+.presence-prov {
+  font-weight: 700;
+  font-size: 14px;
+}
+.presence-meta {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.presence-meta .mono {
+  font-variant-numeric: tabular-nums;
+}
+.presence-note {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+@media (max-width: 1100px) {
+  .presence-body {
+    grid-template-columns: 1fr;
+  }
+  .presence-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 860px) {
+  .presence-stats dd {
+    font-size: 21px;
+  }
+  .presence-stats > div {
+    padding: 10px;
+  }
+  .presence-map {
+    max-width: 340px;
+  }
+  .presence-list {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .presence-list li {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+  }
+}
+
+/* ==== Tong quan: nhan, canh bao vang lai, nhap tay diem da ngung ==== */
+.loc-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eceff1;
+  color: #546e7a;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.alert-scroll {
+  max-height: 460px;
+}
+.alert-day-row th {
+  position: sticky;
+  top: 34px;
+  z-index: 1;
+  text-align: left;
+  padding: 10px 12px 6px;
+  background: #fff7ec;
+  color: #8a4b08;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.manual-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #f6f9fd;
+  border: 1px solid #dde6f1;
+}
+.manual-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.manual-field-wide {
+  grid-column: 1 / -1;
+}
+.manual-field > span {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #44505f;
+}
+.manual-field input,
+.manual-field select {
+  height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  min-width: 0;
+}
+.manual-field input:focus,
+.manual-field select:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.15);
+}
+.manual-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.manual-amount {
+  margin-right: auto;
+  font-size: 13.5px;
+  color: #44505f;
+}
+.btn-primary,
+.btn-ghost {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-primary {
+  border: 0;
+  background: var(--color-primary);
+  color: #fff;
+}
+.btn-primary:hover {
+  background: var(--color-primary-dark);
+}
+.btn-ghost {
+  border: 1.5px solid var(--color-border);
+  background: #fff;
+  color: #44505f;
+}
+.btn-primary:disabled,
+.btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.manual-row-actions {
+  white-space: nowrap;
+}
+.link-muted,
+.link-danger {
+  background: none;
+  border: 0;
+  padding: 2px 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.link-muted {
+  color: var(--color-primary);
+}
+.link-danger {
+  color: var(--color-error);
+}
+.loc-table tfoot td {
+  padding-top: 10px;
+  border-top: 1.5px solid var(--color-border);
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .manual-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==== Theo doi: chon nhanh Hom qua / Hom nay ==== */
+.day-quick {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.day-quick button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.day-quick button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--deep);
 }
