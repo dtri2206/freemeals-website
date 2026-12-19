@@ -1438,6 +1438,7 @@ a {
     box-shadow: 0 18px 40px -24px rgba(10, 42, 86, 0.45);
   }
   .presence {
+    flex: none;
     order: 2;
     padding: 28px 20px 32px;
     background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
@@ -1445,7 +1446,7 @@ a {
   }
 }
 
-/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12i) ==== */
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12u) ==== */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -1558,6 +1559,7 @@ button.vn-pin {
 
 /* ==== Khoi cong khai o trang dang nhap: 1 trang "so" minh bach ==== */
 .presence {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -1583,70 +1585,33 @@ button.vn-pin {
 .presence-lede strong {
   font-weight: 700;
 }
-.presence-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(220px, 1fr);
-  gap: 32px;
-  align-items: start;
-}
+/* Ban do 3D phu kin nua trai, chu nam de len tren. */
 .presence-map {
-  margin: 0;
-  max-width: 440px;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
-/* Danh sach tinh: ten + so diem ban, so suat ben phai, thanh dai theo so suat. */
-.tally {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  margin-top: 4px;
+.terrain3d.presence-terrain {
+  position: absolute;
+  inset: 0;
 }
-.tally-top {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.presence-map::after {
+  /* lop toi ben trai de cot chu de doc, khong che ban do o nua phai */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(9, 36, 76, 0.85) 0%, rgba(9, 36, 76, 0.55) 26%, rgba(9, 36, 76, 0) 44%),
+    linear-gradient(180deg, rgba(9, 36, 76, 0.7) 0%, rgba(9, 36, 76, 0) 30%);
 }
-.tally-name {
-  font-size: 16px;
-  font-weight: 700;
+.login-brand,
+.presence-head {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
 }
-.tally-count {
-  font-size: 13px;
-  color: var(--paper-muted);
-}
-.tally-value {
-  margin-left: auto;
-  font-size: 16px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.tally-value small {
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--paper-muted);
-}
-.tally-bar {
-  margin-top: 7px;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-.tally-bar > span {
-  display: block;
-  height: 100%;
-  min-width: 3px;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #569ce8, #d6ecff);
-}
-@media (max-width: 1180px) {
-  .presence-body {
-    grid-template-columns: 1fr;
-    gap: 20px;
-  }
-  .presence-map {
-    max-width: 380px;
-  }
+.presence-head {
+  max-width: 400px;
 }
 @media (max-width: 860px) {
   .presence-figure {
@@ -1656,8 +1621,19 @@ button.vn-pin {
     font-size: 16px;
   }
   .presence-map {
-    max-width: 340px;
-    margin: 0 auto;
+    position: relative;
+    inset: auto;
+    height: 440px;
+    margin: 0 -20px;
+  }
+  .presence-map::after {
+    display: none;
+  }
+  .terrain3d-label-text b {
+    font-size: 12.5px;
+  }
+  .terrain3d-label-text small {
+    font-size: 11px;
   }
 }
 
@@ -1823,4 +1799,77 @@ button.vn-pin {
 .day-quick button[aria-pressed="true"] {
   background: #fff;
   color: var(--deep);
+}
+
+/* ==== Ban do dia hinh 3D (VietnamTerrain3D) ==== */
+.terrain3d {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.terrain3d:active {
+  cursor: grabbing;
+}
+.terrain3d.is-static {
+  cursor: default;
+  touch-action: auto;
+}
+.terrain3d canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.terrain3d-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -7px 0 0 -5px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75), 0 0 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: opacity 0.2s;
+  will-change: transform;
+}
+.terrain3d-label i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #d6282e;
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.terrain3d-label:has(.terrain3d-label-text) {
+  margin-top: -16px; /* cham tron van nam dung vi tri tinh khi nhan co 2 dong */
+}
+.terrain3d-label-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.terrain3d-label-text b {
+  font-weight: 700;
+}
+.terrain3d-label-text b {
+  font-size: 14px;
+}
+.terrain3d-label-text small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+}
+.terrain3d-label.is-island {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.8);
+}
+.terrain3d-fail {
+  padding: 24px;
+  color: rgba(255, 255, 255, 0.7);
 }
