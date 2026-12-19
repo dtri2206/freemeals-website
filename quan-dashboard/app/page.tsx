@@ -26,8 +26,6 @@ export default async function HomePage() {
         </div>
 
         <PublicPresence data={presence} />
-
-        <p className="login-aside-foot">Chương trình từ thiện Mì Sài Gòn 0đ &copy; 2026</p>
       </aside>
 
       <main className="login-main">

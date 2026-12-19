@@ -11,10 +11,9 @@ function vnDate(iso: string) {
 const n = (v: number) => Number(v).toLocaleString("vi-VN");
 
 /**
- * Khoi CONG KHAI o trang dang nhap, trinh bay nhu 1 trang so minh bach cua
- * chuong trinh: 1 con so lon (suat da trao), 1 cau ve quy mo, ban do to cac
- * tinh co diem ban, va bang ke theo tinh. Chi nhan so lieu tong hop theo tinh
- * (khong tien, khong ten diem ban) tu server component.
+ * Khoi CONG KHAI o trang dang nhap: 1 con so lon (suat da trao), 1 cau ve quy
+ * mo, ban do to cac tinh co diem ban, va danh sach tinh co thanh dai theo so
+ * suat. Chi nhan so lieu tong hop theo tinh (khong tien, khong ten diem ban).
  */
 export default function PublicPresence({ data }: { data: PublicOverview | null }) {
   if (!data) {
@@ -26,7 +25,7 @@ export default function PublicPresence({ data }: { data: PublicOverview | null }
   }
 
   const provinces = data.provinces;
-  const totalLocations = provinces.reduce((s, p) => s + Number(p.locations), 0);
+  const maxPortions = Math.max(1, ...provinces.map((p) => Number(p.portions)));
   const mapData = provinces.map((p) => ({ province: p.province, portions: Number(p.portions), locations: p.locations }));
 
   return (
@@ -41,44 +40,27 @@ export default function PublicPresence({ data }: { data: PublicOverview | null }
       </div>
 
       <div className="presence-body">
-        <figure className="presence-map">
+        <div className="presence-map">
           <VietnamMap data={mapData} variant="paper" pinLabel={(d) => d.province} />
-          <figcaption>Tô đỏ: tỉnh thành đang có điểm bán. Màu càng đậm, số suất càng nhiều.</figcaption>
-        </figure>
+        </div>
 
-        <table className="ledger">
-          <caption className="sr-only">Số điểm bán và suất ăn theo tỉnh thành</caption>
-          <thead>
-            <tr>
-              <th scope="col">Tỉnh thành</th>
-              <th scope="col" className="num">
-                Điểm bán
-              </th>
-              <th scope="col" className="num">
-                Suất đã trao
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {provinces.map((p) => (
-              <tr key={p.province}>
-                <th scope="row">{p.province}</th>
-                <td className="num mono">{n(p.locations)}</td>
-                <td className="num mono">{n(p.portions)}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Cộng</th>
-              <td className="num mono">{n(totalLocations)}</td>
-              <td className="num mono">{n(data.total_portions)}</td>
-            </tr>
-          </tfoot>
-        </table>
+        <ol className="tally" aria-label="Suất ăn theo tỉnh thành">
+          {provinces.map((p) => (
+            <li key={p.province}>
+              <div className="tally-top">
+                <span className="tally-name">{p.province}</span>
+                <span className="tally-count">{n(p.locations)} điểm bán</span>
+                <span className="tally-value mono">
+                  {n(p.portions)} <small>suất</small>
+                </span>
+              </div>
+              <div className="tally-bar" aria-hidden="true">
+                <span style={{ width: `${(Number(p.portions) / maxPortions) * 100}%` }} />
+              </div>
+            </li>
+          ))}
+        </ol>
       </div>
-
-      <p className="presence-note">Số liệu lấy trực tiếp từ hệ thống quét suất ăn, cập nhật 5 phút một lần.</p>
     </section>
   );
 }

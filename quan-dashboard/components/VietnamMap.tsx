@@ -44,16 +44,16 @@ const THEMES = {
     halo: "#ffffff",
     selected: "#ef6c00",
   },
-  // Nen giay kem cua trang dang nhap -- lay mau tu logo chu "Mi Sai Gon 0vnd":
-  // tinh co diem ban to do do (dam dan theo so suat), con lai net xanh la nhat.
+  // Nen navy cua trang dang nhap (cung tong sidebar): tinh co diem ban to xanh
+  // sang dan theo so suat, con lai mo nhat.
   paper: {
-    fill: (t: number) => mix([196, 92, 74], [150, 26, 30], t),
-    neutral: "#ece2cb",
-    stroke: "#f8f1e2",
-    island: "#5d7a63",
-    islandText: "#4f6a55",
-    halo: "#f6eedc",
-    selected: "#1d3b2a",
+    fill: (t: number) => mix([86, 156, 232], [214, 236, 255], t),
+    neutral: "rgba(255, 255, 255, 0.08)",
+    stroke: "rgba(255, 255, 255, 0.18)",
+    island: "rgba(255, 255, 255, 0.75)",
+    islandText: "rgba(255, 255, 255, 0.72)",
+    halo: "#0c3373",
+    selected: "#ffffff",
   },
 } as const;
 

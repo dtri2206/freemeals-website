@@ -1219,12 +1219,12 @@ a {
 
 /* ==== Trang dang nhap (login): chia doi (may tinh) / dai navy + form (dien thoai) ==== */
 :root {
-  /* Bang mau trang dang nhap, lay tu logo "Mi Sai Gon 0vnd" (anh nguoi dung gui). */
-  --paper: #f6eedc;
-  --paper-rule: #e2d4b4;
-  --paper-ink: #1d3b2a;
-  --paper-muted: #6f6450;
-  --paper-red: #9e1f22;
+  /* Trang dang nhap dung chung tong navy voi sidebar dashboard. */
+  --paper: #0b2f63;
+  --paper-rule: rgba(255, 255, 255, 0.14);
+  --paper-ink: #ffffff;
+  --paper-muted: rgba(255, 255, 255, 0.66);
+  --paper-red: #ffffff;
 }
 .login-shell {
   display: grid;
@@ -1243,8 +1243,7 @@ a {
   padding: 28px 48px 24px;
   /* Nua trai = the gioi cua logo chu: giay kem, muc xanh la dam, do do. */
   color: var(--paper-ink);
-  background: var(--paper);
-  border-right: 1px solid var(--paper-rule);
+  background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
 }
 .login-brand {
   display: flex;
@@ -1259,11 +1258,7 @@ a {
   color: var(--paper-muted);
   font-size: 13px;
 }
-.login-aside-foot {
-  margin-top: auto;
-  font-size: 12.5px;
-  color: var(--paper-muted);
-}
+
 
 .login-main {
   position: relative;
@@ -1415,7 +1410,7 @@ a {
   .login-shell {
     display: flex;
     flex-direction: column;
-    background: var(--paper);
+    background: var(--background);
   }
   .login-aside {
     display: contents;
@@ -1423,7 +1418,7 @@ a {
   .login-brand {
     order: 0;
     padding: 14px 20px 48px;
-    background: var(--paper);
+    background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
   }
   .login-sub-app {
     display: inline;
@@ -1431,8 +1426,8 @@ a {
   .login-main {
     order: 1;
     align-items: flex-start;
-    padding: 0 16px 8px;
-    background: var(--paper);
+    padding: 0 16px 20px;
+    background: var(--background);
   }
   /* Form noi len, de mot phan len dai navy. */
   .login-panel {
@@ -1444,19 +1439,13 @@ a {
   }
   .presence {
     order: 2;
-    padding: 28px 20px 8px;
-    background: var(--paper);
-    border-top: 1px solid var(--paper-rule);
+    padding: 28px 20px 32px;
+    background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
     color: var(--paper-ink);
-  }
-  .login-aside-foot {
-    order: 3;
-    padding: 4px 20px 28px;
-    background: var(--paper);
   }
 }
 
-/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12f) ==== */
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12i) ==== */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -1493,12 +1482,10 @@ a {
   font-weight: 700;
   color: #fff;
 }
-/* Trang dang nhap: logo dat thang len nen giay kem, khong can the. */
+/* Trang dang nhap: cung the mau kem nhu logo o sidebar. */
 .brand-logo-login {
-  width: 104px;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
+  width: 92px;
+  padding: 6px 9px;
 }
 
 /* ==== Ban do Viet Nam (VietnamMap) ==== */
@@ -1554,8 +1541,8 @@ button.vn-pin {
   width: 9px;
   height: 9px;
   border: 0;
-  background: var(--paper-ink);
-  box-shadow: 0 0 0 2px var(--paper);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(59, 158, 255, 0.5);
 }
 .vn-map-paper .vn-pin-label {
   margin-top: 0;
@@ -1565,8 +1552,8 @@ button.vn-pin {
   border-radius: 0;
   font-size: 12px;
   font-weight: 700;
-  color: var(--paper-ink);
-  text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 3px var(--paper);
+  color: #fff;
+  text-shadow: 0 0 3px #0b2f63, 0 0 3px #0b2f63, 0 1px 4px #0b2f63;
 }
 
 /* ==== Khoi cong khai o trang dang nhap: 1 trang "so" minh bach ==== */
@@ -1606,48 +1593,51 @@ button.vn-pin {
   margin: 0;
   max-width: 440px;
 }
-.presence-map figcaption {
-  margin-top: 6px;
-  font-size: 12.5px;
-  line-height: 1.45;
+/* Danh sach tinh: ten + so diem ban, so suat ben phai, thanh dai theo so suat. */
+.tally {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 4px;
+}
+.tally-top {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.tally-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+.tally-count {
+  font-size: 13px;
   color: var(--paper-muted);
 }
-.ledger {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14.5px;
-  color: var(--paper-ink);
-}
-.ledger th,
-.ledger td {
-  padding: 9px 0;
-  text-align: left;
-  border-bottom: 1px solid var(--paper-rule);
-}
-.ledger .num {
-  text-align: right;
-  padding-left: 16px;
+.tally-value {
+  margin-left: auto;
+  font-size: 16px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.ledger thead th {
-  padding-top: 0;
+.tally-value small {
   font-size: 12.5px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--paper-muted);
-  border-bottom: 1.5px solid var(--paper-ink);
 }
-.ledger tbody th {
-  font-weight: 600;
+.tally-bar {
+  margin-top: 7px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
 }
-.ledger tfoot th,
-.ledger tfoot td {
-  font-weight: 800;
-  border-bottom: 0;
-  border-top: 1.5px solid var(--paper-ink);
-}
-.presence-note {
-  font-size: 12.5px;
-  color: var(--paper-muted);
+.tally-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #569ce8, #d6ecff);
 }
 @media (max-width: 1180px) {
   .presence-body {
