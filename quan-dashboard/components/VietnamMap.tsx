@@ -44,14 +44,16 @@ const THEMES = {
     halo: "#ffffff",
     selected: "#ef6c00",
   },
-  dark: {
-    fill: (t: number) => mix([201, 154, 66], [255, 212, 112], t), // vang dong -> vang sang theo so suat (mau dac, khong bi ngam xanh)
-    neutral: "rgba(255, 255, 255, 0.09)",
-    stroke: "rgba(255, 255, 255, 0.22)",
-    island: "rgba(255, 255, 255, 0.7)",
-    islandText: "rgba(255, 255, 255, 0.78)",
-    halo: "#0c3373",
-    selected: "#ffffff",
+  // Nen giay kem cua trang dang nhap -- lay mau tu logo chu "Mi Sai Gon 0vnd":
+  // tinh co diem ban to do do (dam dan theo so suat), con lai net xanh la nhat.
+  paper: {
+    fill: (t: number) => mix([196, 92, 74], [150, 26, 30], t),
+    neutral: "#ece2cb",
+    stroke: "#f8f1e2",
+    island: "#5d7a63",
+    islandText: "#4f6a55",
+    halo: "#f6eedc",
+    selected: "#1d3b2a",
   },
 } as const;
 
@@ -68,7 +70,7 @@ export default function VietnamMap({
   selectedProvince?: string | null;
   /** Bo trong = ban do chi de xem (trang cong khai). */
   onSelectProvince?: (province: string) => void;
-  variant?: "light" | "dark";
+  variant?: "light" | "paper";
   pinLabel?: (d: ProvinceDatum) => string;
 }) {
   const theme = THEMES[variant];
