@@ -1444,7 +1444,7 @@ a {
   }
 }
 
-/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (19/12y) ==== */
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (20/12b) ==== */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -1589,18 +1589,15 @@ button.vn-pin {
   inset: 0;
   z-index: 0;
 }
+/* Khung ve ban do: duoi logo + so lon, ben trai o dang nhap -> chu khong bao gio de len ban do */
 .terrain3d.presence-terrain {
   position: absolute;
-  inset: 0;
+  top: 300px;
+  bottom: 16px;
+  left: 24px;
+  right: calc(440px + clamp(24px, 6vw, 96px) + 24px);
 }
-.presence-map::after {
-  /* lop toi goc tren trai de logo + so lon de doc */
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(120% 70% at 0% 0%, rgba(9, 36, 76, 0.75) 0%, rgba(9, 36, 76, 0) 55%);
-}
+
 /* Danh sach tinh duoi ban do (chi dien thoai) */
 .presence-list {
   display: none;
@@ -1653,8 +1650,8 @@ button.vn-pin {
     height: 420px;
     margin: -8px -20px 0;
   }
-  .presence-map::after {
-    display: none;
+  .terrain3d.presence-terrain {
+    inset: 0;
   }
   /* Khung hep: nhan tinh chuyen xuong danh sach duoi ban do cho khoi chong nhau */
   .presence-terrain .terrain3d-callout,
@@ -1870,6 +1867,8 @@ button.vn-pin {
   margin-top: -17px;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
   line-height: 1.25;
   white-space: nowrap;
   color: #fff;
