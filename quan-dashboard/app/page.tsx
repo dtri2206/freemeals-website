@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { getPublicOverview } from "@/lib/publicOverview";
 import LoginForm from "@/components/LoginForm";
 import BrandLogo from "@/components/BrandLogo";
-import PublicReport from "@/components/PublicReport";
+import PresenceMap from "@/components/PresenceMap";
 
 const n = (v: number) => Number(v).toLocaleString("vi-VN");
 function vnDate(iso: string) {
@@ -12,11 +12,9 @@ function vnDate(iso: string) {
 }
 
 /**
- * Trang dang nhap = 1 to "bao cao in 2 mau": 3 khoi mau dat sat nhau.
- *  - xanh dam: ban do cham halftone (tinh co suat = vang soi mi)
- *  - giay trang: logo, con so lon, danh sach theo tinh
- *  - vang: o dang nhap cho quan + chu "0đ" (gia cua 1 to mi) that lon
- * Dien thoai xep doc: logo -> dang nhap -> con so -> ban do -> danh sach.
+ * Trang dang nhap: o dang nhap la chinh (nen trang, ben trai); ban do cac noi
+ * da co quan di kem tren 1 tam xanh dem bo goc ben phai. Dien thoai: dang nhap
+ * truoc, ban do o duoi.
  */
 export default async function HomePage() {
   const session = await getSession();
@@ -26,59 +24,36 @@ export default async function HomePage() {
   const data = await getPublicOverview();
 
   return (
-    <div className="lp">
-      <header className="lp-brand">
-        <BrandLogo className="lp-logo" priority />
-        <span className="lp-brand-text">
-          <span className="lp-brand-name">Quỹ Bông Sen</span>
-          <span className="lp-brand-sub">Chương trình Mì Sài Gòn 0đ</span>
-        </span>
-      </header>
+    <div className="auth">
+      <main className="auth-side">
+        <header className="auth-brand">
+          <BrandLogo className="auth-logo" priority />
+          <span className="auth-brand-text">
+            <span className="auth-brand-name">Quỹ Bông Sen</span>
+            <span className="auth-brand-sub">Chương trình Mì Sài Gòn 0đ</span>
+          </span>
+        </header>
 
-      <section className="lp-report" aria-labelledby="lp-title">
-        {data ? (
-          <>
-            <h1 id="lp-title" className="lp-title">
-              <span className="lp-line">
-                <span className="lp-title-num">{n(data.total_portions)}</span>
-              </span>
-              <span className="lp-line">
-                <span>suất mì 0 đồng</span>
-              </span>
-            </h1>
-            <p className="lp-standfirst">
-              đã được trao tại <b>{n(data.active_locations)}&nbsp;điểm bán</b> ở{" "}
-              <b>{data.provinces.length}&nbsp;tỉnh thành</b>
-              {data.since ? <>, kể từ ngày {vnDate(data.since)}.</> : "."}
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 id="lp-title" className="lp-title">
-              <span className="lp-line">
-                <span>Mì Sài Gòn 0 đồng</span>
-              </span>
-            </h1>
-            <p className="lp-standfirst">Chưa tải được số liệu, vui lòng tải lại trang sau ít phút.</p>
-          </>
-        )}
-      </section>
-
-      {data && <PublicReport provinces={data.provinces} />}
-
-      <section className="lp-login" aria-labelledby="lp-login-title">
-        <div className="lp-login-inner">
-          <h2 id="lp-login-title" className="lp-login-title">
-            Đăng nhập
-          </h2>
-          <p className="lp-login-sub">Dành cho quán đối tác. Dùng mã quán và mật khẩu do quỹ cấp.</p>
+        <div className="auth-form">
+          <h1 className="auth-title">Đăng nhập</h1>
+          <p className="auth-sub">Dành cho quán đối tác. Dùng mã quán và mật khẩu do quỹ cấp.</p>
           <LoginForm />
-          <p className="lp-login-help">Quên mật khẩu? Liên hệ người phụ trách của quỹ.</p>
+          <p className="auth-help">Quên mật khẩu? Liên hệ người phụ trách của quỹ.</p>
         </div>
-        <p className="lp-price" aria-hidden="true">
-          0đ
-        </p>
-      </section>
+      </main>
+
+      {data && data.provinces.length > 0 && (
+        <aside className="auth-map" aria-labelledby="auth-map-title">
+          <div className="auth-map-head">
+            <h2 id="auth-map-title">Đã có mặt ở {data.provinces.length} tỉnh thành</h2>
+            <p>
+              {n(data.total_portions)} suất mì 0 đồng · {n(data.active_locations)} điểm bán
+              {data.since ? ` · từ\u00a0${vnDate(data.since)}` : ""}
+            </p>
+          </div>
+          <PresenceMap provinces={data.provinces} />
+        </aside>
+      )}
     </div>
   );
 }

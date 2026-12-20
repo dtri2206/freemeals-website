@@ -1495,372 +1495,160 @@ button.vn-pin {
   color: var(--deep);
 }
 
-/* ==== Trang dang nhap: "bao cao in 2 mau" (20/12 v2i) ====
-   3 khoi mau phang dat sat nhau, khong vien, khong bong:
-   xanh dam (ban do cham) | giay trang (so lieu) | vang soi mi (dang nhap + "0đ"). */
-.lp {
-  --lp-navy: #0b2a66;
-  --lp-ink: #0a1b3d;
-  --lp-muted: #3d4c68;
-  --lp-paper: #ffffff;
-  --lp-yellow: #f4ba00;
-  --lp-pad: clamp(20px, 3.4vw, 48px);
-  --lp-d2: clamp(32px, 2.9vw, 44px); /* co chu lon thu 2: dong 2 tieu de, "Đăng nhập", so o ban do */
-  --lp-ease: cubic-bezier(0.2, 0.75, 0.1, 1);
+/* ==== Trang dang nhap (20/12 v3) ====
+   O dang nhap la chinh: nen trang, 1 cot gon. Ban do cac noi da co quan di kem
+   tren 1 tam xanh dem bo goc. Chi 1 mau nhan: hoa phach cua cham "den quan". */
+.auth {
+  --a-ink: #0d1b33;
+  --a-muted: #5a6780;
+  --a-line: #dde3ec;
+  --a-night: #0b2552;
+  --a-brand: #1f4fa3;
+  --a-radius: 12px;
+  --a-ease: cubic-bezier(0.2, 0.75, 0.1, 1);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--lp-paper);
-  color: var(--lp-ink);
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "brand" "login" "report" "map" "list";
+  background: #fff;
+  color: var(--a-ink);
 }
 
-/* --- logo --- */
-.lp-brand {
-  grid-area: brand;
+/* --- cot dang nhap --- */
+.auth-side {
+  display: flex;
+  flex-direction: column;
+  padding: 20px 20px 40px;
+}
+.auth-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: var(--lp-pad) var(--lp-pad) 0;
+  gap: 12px;
 }
-.lp .lp-logo {
-  width: 76px;
-  height: 64px;
-  padding: 5px 8px;
-  border-radius: 0;
+.auth .auth-logo {
+  width: 60px;
+  height: 52px;
+  padding: 4px 6px;
+  border-radius: 10px;
   box-shadow: none;
 }
-.lp-brand-text {
+.auth-brand-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
-.lp-brand-name {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.lp-brand-sub {
-  font-size: 14px;
-  color: var(--lp-muted);
-}
-
-/* --- con so lon --- */
-.lp-report {
-  grid-area: report;
-  padding: 40px var(--lp-pad) 0;
-}
-.lp-title {
-  margin: 0;
-  font-size: clamp(68px, min(7.6vw, 13.5vh), 128px);
-  font-weight: 800;
-  color: var(--lp-ink);
-}
-.lp-line {
-  display: block;
-  overflow: hidden;
-  padding-bottom: 0.04em;
-}
-.lp-line > span {
-  display: block;
-  animation: lpRise 900ms var(--lp-ease) both;
-}
-.lp-line + .lp-line > span {
-  animation-delay: 110ms;
-}
-.lp-title-num {
-  line-height: 0.92;
-  letter-spacing: -0.055em;
-  font-variant-numeric: lining-nums;
-  margin-left: -0.04em;
-}
-.lp-line + .lp-line > span {
-  font-size: var(--lp-d2);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-}
-.lp-standfirst {
-  margin: 22px 0 0;
-  max-width: 32ch;
-  font-size: 20px;
-  line-height: 1.5;
-  animation: lpUp 700ms 280ms var(--lp-ease) both;
-}
-.lp-standfirst b {
-  font-weight: 700;
-}
-
-/* --- ban do cham (khoi xanh dam) --- */
-.lp-map {
-  grid-area: map;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  margin-top: 48px;
-  padding: 36px var(--lp-pad) 40px;
-  background: var(--lp-navy);
-  color: #fff;
-}
-.lp-map-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-}
-.lp-map-box {
-  position: relative;
-  width: 100%;
-  margin: auto;
-}
-.lp-dots {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.lp-dots circle.is-hot {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: lpDot 700ms var(--lp-ease) both;
-  animation-delay: var(--d);
-  transition: opacity 450ms ease;
-}
-.lp-dots circle.is-hot:not(.is-on) {
-  opacity: 0.62;
-}
-.lp-hit {
-  fill: transparent;
-  cursor: pointer;
-}
-.lp-island {
-  position: absolute;
-  transform: translate(-60%, -100%);
-  font-size: 14px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.78);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.lp-readout {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
-  animation: lpUp 450ms var(--lp-ease) both;
-}
-.lp-readout-name {
-  margin-top: 6px;
-  font-size: 18px;
-  font-weight: 700;
-}
-.lp-readout-num {
-  font-size: var(--lp-d2);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.045em;
-  color: var(--lp-yellow);
-}
-.lp-readout-sub {
-  margin-top: 2px;
+.auth-brand-name {
   font-size: 16px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-/* --- danh sach theo tinh --- */
-.lp-list {
-  grid-area: list;
-  padding: 28px var(--lp-pad) 40px;
-}
-.lp-list-title {
-  margin: 0 0 8px;
-  font-size: 20px;
   font-weight: 700;
-  letter-spacing: -0.015em;
 }
-.lp-list ul {
-  margin: 0 -12px;
-  padding: 0;
-  list-style: none;
-}
-.lp-list li {
-  animation: lpUp 600ms var(--lp-ease) both;
-}
-.lp-list li:nth-child(1) { animation-delay: 380ms; }
-.lp-list li:nth-child(2) { animation-delay: 450ms; }
-.lp-list li:nth-child(3) { animation-delay: 520ms; }
-.lp-list li:nth-child(4) { animation-delay: 590ms; }
-.lp-list li:nth-child(n + 5) { animation-delay: 660ms; }
-.lp-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 16px;
-  row-gap: 4px;
-  width: 100%;
-  padding: 7px 12px 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 220ms ease;
-}
-.lp-row:hover {
-  background: #eef2f9;
-}
-.lp-row.is-on {
-  background: var(--lp-yellow);
-}
-.lp-row:focus-visible {
-  outline: 3px solid var(--lp-ink);
-  outline-offset: -3px;
-}
-.lp-row-name {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.lp-row-num {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.lp-row-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-.lp-row-bar i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--lp-navy);
-}
-.lp-row-sub {
+.auth-brand-sub {
   font-size: 14px;
-  color: var(--lp-muted);
-  text-align: right;
+  color: var(--a-muted);
 }
-.lp-row.is-on .lp-row-sub {
-  color: var(--lp-ink);
+.auth-form {
+  width: 100%;
+  max-width: 400px;
+  margin: 48px auto 0;
+  animation: aUp 700ms var(--a-ease) both;
 }
-
-/* --- dang nhap (khoi vang) --- */
-.lp-login {
-  grid-area: login;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  margin-top: 24px;
-  padding: 32px var(--lp-pad) 20px;
-  background: var(--lp-yellow);
-  color: var(--lp-ink);
-  overflow: hidden;
-}
-.lp-login-inner > * {
-  animation: lpUp 600ms var(--lp-ease) both;
-}
-.lp-login-inner > :nth-child(2) { animation-delay: 70ms; }
-.lp-login-inner > :nth-child(3) { animation-delay: 140ms; }
-.lp-login-inner > :nth-child(4) { animation-delay: 210ms; }
-.lp-login-title {
+.auth-title {
   margin: 0;
-  font-size: var(--lp-d2);
+  font-size: 44px;
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.035em;
 }
-.lp-login-sub {
-  margin: 10px 0 26px;
+.auth-sub {
+  margin: 12px 0 36px;
   font-size: 16px;
-  line-height: 1.45;
+  line-height: 1.5;
+  color: var(--a-muted);
 }
-.lp-login .login-form {
+.auth .login-form {
   display: flex;
   flex-direction: column;
 }
-.lp-login .login-label {
+.auth .login-label {
   margin: 0 0 8px;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
 }
-.lp-login .login-label ~ .login-label {
-  margin-top: 18px;
+.auth .login-label ~ .login-label {
+  margin-top: 20px;
 }
-.lp-login .login-input {
+.auth .login-input {
   width: 100%;
-  height: 54px;
+  height: 52px;
   padding: 0 16px;
-  border: 2px solid transparent;
-  border-radius: 0;
+  border: 1.5px solid var(--a-line);
+  border-radius: var(--a-radius);
   background: #fff;
-  color: var(--lp-ink);
+  color: var(--a-ink);
   font: inherit;
   font-size: 16px;
-  transition: border-color 160ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
 }
-.lp-login .login-input::placeholder {
-  color: #7d869a;
+.auth .login-input::placeholder {
+  color: #9aa4b6;
 }
-.lp-login .login-input:hover {
-  border-color: rgba(10, 27, 61, 0.3);
+.auth .login-input:hover {
+  border-color: #c3ccda;
 }
-.lp-login .login-input:focus {
+.auth .login-input:focus {
   outline: none;
-  border-color: var(--lp-ink);
+  border-color: var(--a-brand);
+  box-shadow: 0 0 0 4px rgba(31, 79, 163, 0.12);
 }
-.lp-login .login-input[aria-invalid="true"] {
-  border-color: #a3160d;
+.auth .login-input[aria-invalid="true"] {
+  border-color: #c62828;
 }
-.lp-login .login-pass {
+.auth .login-pass {
   position: relative;
 }
-.lp-login .login-pass .login-input {
+.auth .login-pass .login-input {
   padding-right: 54px;
 }
-.lp-login .login-eye {
+.auth .login-eye {
   position: absolute;
   top: 50%;
   right: 4px;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
+  width: 44px;
+  height: 44px;
   transform: translateY(-50%);
   border: 0;
+  border-radius: 9px;
   background: none;
-  color: var(--lp-ink);
+  color: var(--a-muted);
   cursor: pointer;
+  transition: color 160ms ease, background-color 160ms ease;
 }
-.lp-login .login-eye:focus-visible {
-  outline: 3px solid var(--lp-ink);
-  outline-offset: -4px;
+.auth .login-eye:hover {
+  color: var(--a-ink);
+  background: #f1f4f8;
 }
-.lp-login .login-error {
+.auth .login-eye:focus-visible {
+  outline: 2px solid var(--a-brand);
+  outline-offset: -2px;
+}
+.auth .login-error {
   margin: 14px 0 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: #8a140c;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c62828;
 }
-.lp-login .login-submit {
+.auth .login-submit {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 56px;
-  margin-top: 24px;
+  height: 52px;
+  margin-top: 28px;
   border: 0;
-  border-radius: 0;
-  background: var(--lp-navy);
+  border-radius: var(--a-radius);
+  background: var(--a-night);
   color: #fff;
   font: inherit;
   font-size: 16px;
@@ -1868,103 +1656,164 @@ button.vn-pin {
   cursor: pointer;
   transition: background-color 180ms ease, transform 120ms ease;
 }
-.lp-login .login-submit:hover {
-  background: #133a87;
+.auth .login-submit:hover {
+  background: #14387a;
 }
-.lp-login .login-submit:active {
+.auth .login-submit:active {
   transform: scale(0.985);
 }
-.lp-login .login-submit:focus-visible {
-  outline: 3px solid var(--lp-ink);
+.auth .login-submit:focus-visible {
+  outline: 2px solid var(--a-brand);
   outline-offset: 3px;
 }
-.lp-login .login-submit:disabled {
+.auth .login-submit:disabled {
   opacity: 0.7;
   cursor: progress;
 }
-.lp-login-help {
-  margin: 18px 0 0;
-  font-size: 16px;
-  line-height: 1.45;
-}
-/* Gia cua 1 to mi, in that lon nhu bang gia tren xe mi. */
-.lp-price {
-  margin: 0 0 -0.08em -0.05em;
-  font-size: clamp(104px, 15vw, 248px);
-  font-weight: 800;
-  line-height: 0.8;
-  letter-spacing: -0.075em;
-  color: var(--lp-navy);
-  animation: lpUp 900ms 200ms var(--lp-ease) both;
+.auth-help {
+  margin: 20px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--a-muted);
 }
 
-@keyframes lpRise {
-  from { transform: translateY(105%); }
+/* --- tam ban do --- */
+.auth-map {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 0 12px 12px;
+  padding: 24px 20px 28px;
+  border-radius: 24px;
+  background: var(--a-night);
+  color: #fff;
 }
-@keyframes lpUp {
-  from { transform: translateY(18px); opacity: 0; }
+.auth-map-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }
-@keyframes lpDot {
+.auth-map-head p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.66);
+  font-variant-numeric: tabular-nums;
+}
+.pm {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+}
+.pm-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pm-svg circle.is-lit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aDot 800ms var(--a-ease) var(--d) both;
+  transition: fill-opacity 500ms ease;
+}
+/* den quan "lung linh" nhe, moi cham 1 nhip rieng */
+.pm-svg circle.is-lit.tw {
+  animation:
+    aDot 800ms var(--a-ease) var(--d) both,
+    aTwinkle var(--tw) ease-in-out calc(var(--d) + 800ms) infinite alternate;
+}
+.pm-svg circle.is-lit:not(.is-on) {
+  fill-opacity: 0.8;
+}
+.pm-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.pm-island {
+  position: absolute;
+  transform: translate(-60%, -100%);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.pm-tip {
+  position: absolute;
+  left: max(10.5rem, var(--x)); /* khong tran ra ngoai mep trai o man hep */
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 9px;
+  transform: translate(-100%, -50%);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--a-ink);
+  white-space: nowrap;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: aTip 380ms var(--a-ease) both;
+}
+/* Man hep: nhan tinh nam o goc tren phai (vung bien trong), khong che ban do */
+@media (max-width: 899px) {
+  .pm-tip {
+    top: 0 !important;
+    right: 0;
+    left: auto;
+    transform: none;
+    animation-name: aUp;
+  }
+}
+.pm-tip b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.pm-tip span {
+  font-size: 13px;
+  color: var(--a-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes aUp {
+  from { transform: translateY(14px); opacity: 0; }
+}
+@keyframes aDot {
   from { transform: scale(0); opacity: 0; }
 }
-
-/* May tinh bang: ban do 1 cot trai, ben phai xep logo -> so -> dang nhap -> danh sach */
-@media (min-width: 900px) {
-  .lp {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto 1fr;
-    grid-template-areas:
-      "map brand"
-      "map report"
-      "map login"
-      "map list";
-  }
-  .lp-map,
-  .lp-login {
-    margin-top: 0;
-  }
-  .lp-login {
-    margin-top: 40px;
-  }
-  .lp-map-box {
-    position: sticky;
-    top: 32px;
-    width: min(100%, calc((100dvh - 150px) * var(--ar)));
-    margin: 0 auto;
-  }
+@keyframes aTwinkle {
+  to { opacity: 0.7; }
+}
+@keyframes aTip {
+  from { transform: translate(calc(-100% + 8px), -50%); opacity: 0; }
 }
 
-/* May tinh: 3 khoi mau sat nhau, cao dung 1 man hinh */
-@media (min-width: 1200px) {
-  .lp {
-    grid-template-columns: minmax(0, 44fr) minmax(0, 30fr) minmax(340px, 26fr);
-    grid-template-rows: auto auto 1fr;
-    grid-template-areas:
-      "map brand login"
-      "map report login"
-      "map list login";
+@media (min-width: 900px) {
+  .auth {
+    grid-template-columns: minmax(440px, 5fr) minmax(0, 7fr);
+    padding: 16px;
   }
-  .lp-list {
-    align-self: end;
+  .auth-side {
+    padding: 24px clamp(32px, 5vw, 72px);
   }
-  .lp-map-box {
-    position: relative;
-    top: auto;
+  .auth-form {
+    margin: auto 0;
+    padding-bottom: 76px; /* bu chieu cao logo -> o dang nhap nam dung giua man hinh */
+  }
+  .auth-map {
+    margin: 0;
+    padding: 36px 40px 40px;
+    border-radius: 28px;
+  }
+  .pm {
+    width: min(100%, calc((100dvh - 200px) * var(--ar)));
     margin: auto;
-  }
-  .lp-login {
-    margin-top: 0;
-    padding-top: calc(var(--lp-pad) + 64px + 40px);
-  }
-  .lp-map {
-    padding-top: calc(var(--lp-pad) + 17px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lp *,
-  .lp *::before,
-  .lp *::after {
+  .auth *,
+  .auth *::before,
+  .auth *::after {
     animation: none !important;
     transition: none !important;
   }
