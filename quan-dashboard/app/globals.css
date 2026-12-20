@@ -1495,7 +1495,7 @@ button.vn-pin {
   color: var(--deep);
 }
 
-/* ==== Trang dang nhap (20/12 v6) ====
+/* ==== Trang dang nhap (20/12 v7) ====
    O dang nhap la chinh: nen trang, 1 cot gon. Ban do cac noi da co quan di kem
    tren 1 tam xanh nhat bo goc. Chi 1 ho mau: xanh duong cua quy. */
 .auth {
@@ -1748,10 +1748,6 @@ button.vn-pin {
 .pm-svg circle.is-wave {
   animation: aWave 1500ms ease-out var(--d) both;
 }
-.pm-hit {
-  fill: transparent;
-  cursor: pointer;
-}
 .pm-island {
   position: absolute;
   transform: translate(-50%, -100%);
@@ -1816,9 +1812,15 @@ button.vn-pin {
   background: none;
   color: var(--a-ink);
   font: inherit;
-  cursor: pointer;
+  cursor: default;
   transform: translate(-8px, -50%);
   -webkit-tap-highlight-color: transparent;
+}
+/* vung re chuot chi rong hon cham + ten mot chut (6px), khong phu ca tinh */
+.pm-mark::before {
+  content: "";
+  position: absolute;
+  inset: 0 -6px;
 }
 .pm-mark.is-w,
 .pm-mark.is-w-sm {

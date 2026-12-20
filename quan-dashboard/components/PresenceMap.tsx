@@ -40,16 +40,18 @@ type Dot = { x: number; y: number; r: number; fill: string; kind: Kind; owner: n
  *  - mau xanh loang ra vung dat xung quanh, cang nhieu suat loang cang xa
  *    (nhu bong sen lan ra),
  *  - 1 cham trang + ten tinh dat ngay tren ban do, nhap nhay nhe de moi nguoi
- *    re chuot / cham vao.
- * Mac dinh hien TONG so suat; re chuot hoac cham vao tinh thi hien so cua tinh.
+ *    re chuot vao.
+ * Mac dinh hien TONG so suat; re chuot vao cham/ten tinh thi hien so cua tinh,
+ * roi ra la ve so tong.
  * Chi so lieu tong hop theo tinh (khong tien, khong ten diem ban).
  */
 export default function PresenceMap({ provinces, total, locations }: { provinces: MapProvince[]; total: number; locations: number }) {
   const { dots, hots, box, islandPos } = useMemo(() => build(provinces), [provinces]);
-  const [active, setActive] = useState(-1); // -1 = dang xem tong
+  // -1 = dang xem tong. Chi doi khi chuot nam tren cham/ten tinh (hoac dung phim Tab);
+  // roi khoi cham la ve lai so tong ngay.
+  const [active, setActive] = useState(-1);
 
   const cur = active >= 0 ? hots[active] : undefined;
-  const toggle = (i: number) => setActive((a) => (a === i ? -1 : i));
   const pct = (x: number, y: number) => ({ x: ((x - box.x) / box.w) * 100, y: ((y - box.y) / box.h) * 100 });
   const at = (x: number, y: number) => {
     const p = pct(x, y);
@@ -59,7 +61,7 @@ export default function PresenceMap({ provinces, total, locations }: { provinces
 
   return (
     <div className="pm-wrap" style={{ "--ar": box.w / box.h } as React.CSSProperties}>
-      <div className="pm" style={{ aspectRatio: `${box.w} / ${box.h}` }} onMouseLeave={() => setActive(-1)}>
+      <div className="pm" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
         <svg
           viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
           className="pm-svg"
@@ -67,9 +69,6 @@ export default function PresenceMap({ provinces, total, locations }: { provinces
           aria-label={`Bản đồ Việt Nam gồm quần đảo Hoàng Sa và Trường Sa. Nơi đã có quán: ${hots
             .map((h) => `${h.name} ${n(h.portions)} suất, ${n(h.locations)} điểm bán`)
             .join("; ")}.`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActive(-1); // cham vao vung trong -> ve tong
-          }}
         >
           <g>
             {dots.map((d, k) => (
@@ -97,10 +96,6 @@ export default function PresenceMap({ provinces, total, locations }: { provinces
               )}
             </g>
           )}
-
-          {hots.map((h, i) => (
-            <circle key={h.key} cx={h.cx} cy={h.cy} r={Math.max(22, h.w)} className="pm-hit" onMouseEnter={() => setActive(i)} onClick={() => toggle(i)} aria-hidden="true" />
-          ))}
         </svg>
 
         {ISLAND_LABELS.map((l) =>
@@ -133,11 +128,13 @@ export default function PresenceMap({ provinces, total, locations }: { provinces
               type="button"
               className={`pm-mark${west ? " is-w" : ""}${westSm ? " is-w-sm" : ""}${i === active ? " is-on" : ""}`}
               style={{ ...at(h.cx, h.cy), "--i": i } as React.CSSProperties}
-              aria-pressed={i === active}
               aria-label={`${h.name}: ${n(h.portions)} suất, ${n(h.locations)} điểm bán`}
               onMouseEnter={() => setActive(i)}
-              onFocus={() => setActive(i)}
-              onClick={() => toggle(i)}
+              onMouseLeave={() => setActive((a) => (a === i ? -1 : a))}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(":focus-visible")) setActive(i); // chi khi dung ban phim
+              }}
+              onBlur={() => setActive((a) => (a === i ? -1 : a))}
             >
               <span className="pm-mark-dot" aria-hidden="true" />
               <span className="pm-mark-name" aria-hidden="true">
