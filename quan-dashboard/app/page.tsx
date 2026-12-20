@@ -13,8 +13,8 @@ function vnDate(iso: string) {
 
 /**
  * Trang dang nhap: o dang nhap la chinh (nen trang, ben trai); ban do cac noi
- * da co quan di kem tren 1 tam xanh dem bo goc ben phai. Dien thoai: dang nhap
- * truoc, ban do o duoi.
+ * da co quan di kem tren 1 tam xanh nhat bo goc ben phai. Dien thoai: chi o dang
+ * nhap + 1 dong so lieu tong o duoi (an ban do cho gon).
  */
 export default async function HomePage() {
   const session = await getSession();
@@ -46,12 +46,12 @@ export default async function HomePage() {
         <aside className="auth-map" aria-labelledby="auth-map-title">
           <div className="auth-map-head">
             <h2 id="auth-map-title">Đã có mặt ở {data.provinces.length} tỉnh thành</h2>
-            <p>
-              {n(data.total_portions)} suất mì 0 đồng · {n(data.active_locations)} điểm bán
-              {data.since ? ` · từ\u00a0${vnDate(data.since)}` : ""}
+            <p className="auth-map-total">
+              {n(data.total_portions)} suất · {n(data.active_locations)} điểm bán
             </p>
+            {data.since && <p>Mì Sài Gòn 0 đồng, từ ngày {vnDate(data.since)}</p>}
           </div>
-          <PresenceMap provinces={data.provinces} />
+          <PresenceMap provinces={data.provinces} total={data.total_portions} locations={data.active_locations} />
         </aside>
       )}
     </div>

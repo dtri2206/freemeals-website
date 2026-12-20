@@ -1495,7 +1495,7 @@ button.vn-pin {
   color: var(--deep);
 }
 
-/* ==== Trang dang nhap (20/12 v4) ====
+/* ==== Trang dang nhap (20/12 v6) ====
    O dang nhap la chinh: nen trang, 1 cot gon. Ban do cac noi da co quan di kem
    tren 1 tam xanh nhat bo goc. Chi 1 ho mau: xanh duong cua quy. */
 .auth {
@@ -1702,10 +1702,22 @@ button.vn-pin {
   color: var(--a-muted);
   font-variant-numeric: tabular-nums;
 }
+/* Dien thoai: an ban do, chi giu tieu de + dong so lieu tong (cho gon, nguoi dung
+   chu yeu vao de dang nhap). May tinh: ban do day du, so tong nam trong ban do. */
 .pm-wrap {
+  display: none;
   position: relative;
   width: 100%;
   margin: 0 auto;
+}
+.auth-map-head .auth-map-total {
+  margin-top: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--a-ink);
+}
+.auth-map-total + p {
+  margin-top: 2px;
 }
 .pm {
   position: relative;
@@ -1790,52 +1802,80 @@ button.vn-pin {
   color: var(--a-muted);
 }
 
-/* Danh sach tinh: cham nho cung kieu ban do, tinh dang xem dam mau */
-.pm-keys {
+/* Cham danh dau tinh: cham trang vien xanh + ten tinh, nhip "ping" nhe lan luot
+   tung tinh de moi re chuot / cham vao. Ten co vien mau nen de doc ro tren cham. */
+.pm-mark {
+  position: absolute;
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.pm-keys button {
-  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
+  gap: 6px;
+  height: 28px;
   padding: 0;
   border: 0;
   background: none;
-  color: var(--a-muted);
+  color: var(--a-ink);
   font: inherit;
-  font-size: 14px;
   cursor: pointer;
+  transform: translate(-8px, -50%);
+  -webkit-tap-highlight-color: transparent;
+}
+.pm-mark.is-w,
+.pm-mark.is-w-sm {
+  flex-direction: row-reverse;
+  transform: translate(calc(-100% + 8px), -50%);
+}
+.pm-mark-dot {
+  position: relative;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 3.5px solid var(--a-brand);
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 220ms var(--a-ease), background-color 180ms ease, border-color 180ms ease;
+}
+.pm-mark-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--a-brand);
+  border-radius: 50%;
+  opacity: 0;
+  animation: aPing 3600ms ease-out calc(1200ms + var(--i) * 720ms) infinite;
+}
+.pm-mark-name {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: -0.005em;
+  text-shadow:
+    0 0 2px var(--m-field), 0 0 2px var(--m-field), 0 0 3px var(--m-field),
+    1px 1px 0 var(--m-field), -1px -1px 0 var(--m-field), 1px -1px 0 var(--m-field), -1px 1px 0 var(--m-field);
   transition: color 160ms ease;
 }
-.pm-keys button::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--m-land);
-  transition: background-color 160ms ease, transform 220ms var(--a-ease);
+.pm-mark:hover .pm-mark-dot,
+.pm-mark.is-on .pm-mark-dot {
+  transform: scale(1.18);
 }
-.pm-keys button:hover {
-  color: var(--a-ink);
-}
-.pm-keys button[aria-pressed="true"] {
-  color: var(--a-ink);
-  font-weight: 700;
-}
-.pm-keys button[aria-pressed="true"]::before {
+.pm-mark.is-on .pm-mark-dot {
+  border-color: #fff;
   background: var(--a-brand);
-  transform: scale(1.25);
-}
-.pm-keys button:focus-visible {
   outline: 2px solid var(--a-brand);
-  outline-offset: 3px;
-  border-radius: 4px;
+}
+.pm-mark.is-on .pm-mark-dot::after {
+  animation: none;
+}
+.pm-mark:hover .pm-mark-name,
+.pm-mark.is-on .pm-mark-name {
+  color: var(--a-brand);
+}
+.pm-mark:focus-visible {
+  outline: none;
+}
+.pm-mark:focus-visible .pm-mark-dot {
+  outline: 2px solid var(--a-ink);
+  outline-offset: 2px;
 }
 
 @keyframes aUp {
@@ -1853,6 +1893,10 @@ button.vn-pin {
   0% { transform: scale(0.6); opacity: 0; }
   30% { transform: scale(1.35); opacity: 1; }
   100% { transform: scale(1); opacity: 0; }
+}
+@keyframes aPing {
+  0% { transform: scale(1); opacity: 0.7; }
+  40%, 100% { transform: scale(2.4); opacity: 0; }
 }
 @keyframes aRead {
   from { transform: translateY(8px); opacity: 0; }
@@ -1875,7 +1919,11 @@ button.vn-pin {
     padding: 36px 40px 40px;
     border-radius: 28px;
   }
+  .auth-map-total {
+    display: none;
+  }
   .pm-wrap {
+    display: block;
     width: min(100%, calc((100dvh - 200px) * var(--ar)));
     margin: auto;
   }
@@ -1894,16 +1942,12 @@ button.vn-pin {
   .pm-read-meta {
     font-size: 14px;
   }
-  /* may tinh: danh sach tinh xep doc ngay duoi so lieu, cung trong vinh Bac Bo */
-  .pm-keys {
-    position: absolute;
-    top: calc(2% + 124px);
-    left: 52%;
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-content: start;
-    gap: 0 28px;
-    margin: 0;
+  .pm-mark-name {
+    font-size: 13px;
+  }
+  .pm-mark.is-w-sm:not(.is-w) {
+    flex-direction: row;
+    transform: translate(-8px, -50%);
   }
 }
 
