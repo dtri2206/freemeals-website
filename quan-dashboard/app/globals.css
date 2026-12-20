@@ -1684,6 +1684,7 @@ button.vn-pin {
   display: flex;
   flex-direction: column;
   gap: 20px;
+  align-self: end; /* dien thoai: tam so lieu om sat noi dung, nam cuoi man hinh */
   margin: 0 12px 12px;
   padding: 24px 20px 28px;
   border-radius: 24px;
@@ -1915,6 +1916,7 @@ button.vn-pin {
     padding-bottom: 76px; /* bu chieu cao logo -> o dang nhap nam dung giua man hinh */
   }
   .auth-map {
+    align-self: stretch;
     margin: 0;
     padding: 36px 40px 40px;
     border-radius: 28px;
