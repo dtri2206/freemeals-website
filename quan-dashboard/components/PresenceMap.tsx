@@ -8,30 +8,35 @@ export type MapProvince = { province: string; locations: number; portions: numbe
 
 const n = (v: number) => Number(v).toLocaleString("vi-VN");
 
-// Dat lien = cham xanh mo; noi co quan = cham hoa phach (nhu den quan luc toi).
-const LAND = "rgba(150, 178, 228, 0.3)";
-const LIGHT: [number, number, number] = [255, 200, 92]; // #ffc85c
-const DIM: [number, number, number] = [120, 140, 180];
-function amber(t: number) {
-  const c = DIM.map((v, i) => Math.round(v + (LIGHT[i] - v) * t));
+// Mot ho mau duy nhat: dat lien xam-xanh nhat, noi co quan xanh duong cua quy.
+// Vung "loang" quanh tinh la cung sac xanh, chi nhat dan -> khong bi bet mau.
+const LAND: [number, number, number] = [196, 208, 226]; // #c4d0e2
+const BLUE: [number, number, number] = [31, 79, 163]; //   #1f4fa3 (mau quy)
+const ACTIVE = "#0f347c"; // tinh dang xem: xanh dam hon
+const ISLAND = "#a9b8d0";
+function mix(t: number) {
+  const c = LAND.map((v, i) => Math.round(v + (BLUE[i] - v) * t));
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
+// Hoang Sa: nhan nam duoi dao (phia tren la so lieu tinh); Truong Sa: nhan nam tren dao.
 const ISLAND_LABELS = [
-  { id: "hoangsa", text: "Quần đảo Hoàng Sa", dy: -6 },
-  { id: "truongsa", text: "Quần đảo Trường Sa", dy: -6 },
+  { id: "hoangsa", text: "Quần đảo Hoàng Sa", below: true },
+  { id: "truongsa", text: "Quần đảo Trường Sa", below: false },
 ];
 
-type Hot = { idx: number; key: string; name: string; locations: number; portions: number; cx: number; cy: number; w: number; tx: number };
-type Dot = { x: number; y: number; r: number; fill: string; lit: boolean; owner: number; delay: number; tw: number };
+type Hot = { idx: number; key: string; name: string; locations: number; portions: number; cx: number; cy: number; w: number };
+type Kind = "land" | "island" | "lit" | "halo";
+type Dot = { x: number; y: number; r: number; fill: string; kind: Kind; owner: number; dist: number };
 
 /**
- * Ban do cham (halftone) tren tam xanh dem. Moi tinh co quan:
- *  - vien tinh sang len (biet la "da co mat"),
+ * Ban do cham (halftone). Moi tinh co quan:
+ *  - vien tinh xanh len (biet la "da co mat"),
  *  - ben trong lap day tu tam ra theo so suat: it suat thi gan nhu rong
  *    (vd. Nghe An 3 suat), nhieu suat thi day kin,
- *  - quanh tinh nhieu suat anh sang loang nhe ra.
- * Ten tinh + so suat hien lan luot tung tinh; re chuot/cham vao tinh de xem.
+ *  - mau xanh loang ra vung dat xung quanh, cang nhieu suat loang cang xa
+ *    (nhu bong sen lan ra).
+ * Tinh dang xem dam mau hon va co 1 vong song lan ra tu tam.
  * Chi so lieu tong hop theo tinh (khong tien, khong ten diem ban).
  */
 export default function PresenceMap({ provinces }: { provinces: MapProvince[] }) {
@@ -42,77 +47,100 @@ export default function PresenceMap({ provinces }: { provinces: MapProvince[] })
   useEffect(() => {
     if (pinned || hots.length < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setInterval(() => setActive((a) => (a + 1) % hots.length), 3600);
+    const t = window.setInterval(() => setActive((a) => (a + 1) % hots.length), 4200);
     return () => window.clearInterval(t);
   }, [pinned, hots.length]);
 
   const cur = hots[active];
+  const pick = (i: number) => {
+    setActive(i);
+    setPinned(true);
+  };
   const at = (x: number, y: number) => ({
     left: `${((x - box.x) / box.w) * 100}%`,
     top: `${((y - box.y) / box.h) * 100}%`,
   });
+  const mine = cur ? dots.filter((d) => d.owner === cur.idx) : [];
 
   return (
-    <div className="pm" style={{ aspectRatio: `${box.w} / ${box.h}`, "--ar": box.w / box.h } as React.CSSProperties}>
-      <svg
-        viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
-        className="pm-svg"
-        role="img"
-        aria-label={`Bản đồ Việt Nam gồm quần đảo Hoàng Sa và Trường Sa. Nơi đã có quán: ${hots
-          .map((h) => `${h.name} ${n(h.portions)} suất, ${n(h.locations)} điểm bán`)
-          .join("; ")}.`}
-      >
-        {dots.map((d, k) => (
-          <circle
-            key={k}
-            cx={d.x}
-            cy={d.y}
-            r={d.r}
-            fill={d.fill}
-            className={d.lit ? `is-lit${d.tw ? " tw" : ""}${d.owner === cur?.idx ? " is-on" : ""}` : undefined}
-            style={d.lit ? ({ "--d": `${d.delay}ms`, "--tw": `${d.tw}ms` } as React.CSSProperties) : undefined}
-          />
-        ))}
-        {hots.map((h, i) => (
-          <circle
-            key={h.key}
-            cx={h.cx}
-            cy={h.cy}
-            r={Math.max(20, h.w)}
-            className="pm-hit"
-            onMouseEnter={() => {
-              setActive(i);
-              setPinned(true);
-            }}
-            onClick={() => {
-              setActive(i);
-              setPinned(true);
-            }}
-            aria-hidden="true"
-          />
-        ))}
-      </svg>
-
-      {ISLAND_LABELS.map((l) =>
-        islandPos[l.id] ? (
-          <span key={l.id} className="pm-island" style={at(islandPos[l.id].x, islandPos[l.id].y + l.dy)}>
-            {l.text}
-          </span>
-        ) : null
-      )}
-
-      {cur && (
-        <div
-          key={cur.key}
-          className="pm-tip"
-          style={{ "--x": at(cur.tx, cur.cy).left, top: at(cur.tx, cur.cy).top } as React.CSSProperties}
-          aria-hidden="true"
+    <div className="pm-wrap" style={{ "--ar": box.w / box.h } as React.CSSProperties}>
+      <div className="pm" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
+        <svg
+          viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
+          className="pm-svg"
+          role="img"
+          aria-label={`Bản đồ Việt Nam gồm quần đảo Hoàng Sa và Trường Sa. Nơi đã có quán: ${hots
+            .map((h) => `${h.name} ${n(h.portions)} suất, ${n(h.locations)} điểm bán`)
+            .join("; ")}.`}
         >
-          <b>{cur.name}</b>
-          <span>
-            {n(cur.portions)} suất · {n(cur.locations)} điểm bán
-          </span>
-        </div>
+          <g>
+            {dots.map((d, k) => (
+              <circle
+                key={k}
+                cx={d.x}
+                cy={d.y}
+                r={d.r}
+                fill={d.fill}
+                className={d.kind === "lit" || d.kind === "halo" ? "is-in" : undefined}
+                style={d.kind === "lit" || d.kind === "halo" ? ({ "--d": `${Math.round(240 + d.dist * 9)}ms` } as React.CSSProperties) : undefined}
+              />
+            ))}
+          </g>
+
+          {/* Lop tinh dang xem: cham dam hon + vong song lan ra tu tam. Doi key -> chay lai. */}
+          {cur && (
+            <g key={cur.key} className="pm-now" aria-hidden="true">
+              {mine.map((d, k) =>
+                d.kind === "lit" ? (
+                  <circle key={k} cx={d.x} cy={d.y} r={d.r} fill={ACTIVE} className="is-now" style={{ "--d": `${Math.round(d.dist * 6)}ms` } as React.CSSProperties} />
+                ) : (
+                  <circle key={k} cx={d.x} cy={d.y} r={d.r} fill={mix(0.85)} className="is-wave" style={{ "--d": `${Math.round(120 + d.dist * 9)}ms` } as React.CSSProperties} />
+                )
+              )}
+            </g>
+          )}
+
+          {hots.map((h, i) => (
+            <circle key={h.key} cx={h.cx} cy={h.cy} r={Math.max(22, h.w)} className="pm-hit" onMouseEnter={() => pick(i)} onClick={() => pick(i)} aria-hidden="true" />
+          ))}
+        </svg>
+
+        {ISLAND_LABELS.map((l) =>
+          islandPos[l.id] ? (
+            <span
+              key={l.id}
+              className={`pm-island${l.below ? " is-below" : ""}`}
+              style={at(islandPos[l.id].x, l.below ? islandPos[l.id].y1 : islandPos[l.id].y0)}
+            >
+              {l.text}
+            </span>
+          ) : null
+        )}
+
+        {/* So lieu tinh dang xem: dat o vinh Bac Bo (vung bien trong phia dong mien Bac). */}
+        {cur && (
+          <div className="pm-read" aria-live={pinned ? "polite" : "off"}>
+            <div key={cur.key} className="pm-read-now">
+              <p className="pm-read-name">{cur.name}</p>
+              <p className="pm-read-num">
+                <span>{n(cur.portions)}</span> suất
+              </p>
+              <p className="pm-read-meta">{n(cur.locations)} điểm bán</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {hots.length > 1 && (
+        <ul className="pm-keys" aria-label="Chọn tỉnh để xem số liệu">
+          {hots.map((h, i) => (
+            <li key={h.key}>
+              <button type="button" aria-pressed={i === active} onClick={() => pick(i)} onMouseEnter={() => pick(i)}>
+                {h.name}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -152,25 +180,13 @@ function build(provinces: MapProvince[]) {
       cx: a.sx / a.pts.length,
       cy: a.sy / a.pts.length,
       w: (a.x1 - a.x0) / 2,
-      tx: 0,
     });
   });
   hots.sort((a, b) => b.portions - a.portions);
   const maxP = hots[0]?.portions || 1;
 
-  // Nhan tinh dat o phia tay, ngay ngoai bien gioi (vung Lao/Campuchia trong),
-  // de khong bao gio che dat lien hay 2 quan dao o phia dong.
-  for (const h of hots) {
-    let mx = h.cx;
-    for (let k = 0; k < flat.length; k += 3) {
-      if (islandIdx.has(flat[k + 2]) || Math.abs(flat[k + 1] - h.cy) > row * 1.5) continue;
-      mx = Math.min(mx, flat[k]);
-    }
-    h.tx = mx - step * 1.5;
-  }
-
   // Trang thai tung cham cua tinh co quan: vien / da lap day / rong.
-  const state = new Map<number, { s: number; edge: boolean; filled: boolean; dist: number; owner: number }>();
+  const state = new Map<number, { s: number; on: boolean; dist: number; owner: number }>();
   for (const h of hots) {
     const a = per[h.idx];
     const s = Math.sqrt(h.portions / maxP);
@@ -180,66 +196,54 @@ function build(provinces: MapProvince[]) {
       const i = Math.round(x / half), r = Math.round(y / row);
       const nb = [`${i - 2},${r}`, `${i + 2},${r}`, `${i - 1},${r - 1}`, `${i + 1},${r - 1}`, `${i - 1},${r + 1}`, `${i + 1},${r + 1}`];
       const d = Math.hypot(x - h.cx, y - h.cy);
-      if (nb.some((q) => !a.keys.has(q))) state.set(k, { s, edge: true, filled: false, dist: d, owner: h.idx });
+      if (nb.some((q) => !a.keys.has(q))) state.set(k, { s, on: true, dist: d, owner: h.idx });
       else interior.push({ k, d });
     }
     interior.sort((p, q) => p.d - q.d);
     const fill = Math.max(1, Math.round(interior.length * Math.min(1, Math.pow(s, 1.15))));
-    interior.forEach((it, j) => state.set(it.k, { s, edge: false, filled: j < fill, dist: it.d, owner: h.idx }));
+    interior.forEach((it, j) => state.set(it.k, { s, on: j < fill, dist: it.d, owner: h.idx }));
   }
 
   const dots: Dot[] = [];
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  const islandAcc: Record<string, { x: number; y: number; c: number }> = {}; // y = cham cao nhat
-  let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const islandAcc: Record<string, { x: number; y0: number; y1: number; c: number }> = {}; // y0/y1 = cham cao/thap nhat
 
   for (let k = 0; k < flat.length; k += 3) {
     const x = flat[k], y = flat[k + 1], pi = flat[k + 2];
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
 
     if (islandIdx.has(pi)) {
-      const ia = (islandAcc[ids[pi]] ??= { x: 0, y: Infinity, c: 0 });
-      ia.x += x; ia.y = Math.min(ia.y, y); ia.c++;
-      dots.push({ x, y, r: step * 0.3, fill: "rgba(200, 216, 244, 0.7)", lit: false, owner: -1, delay: 0, tw: 0 });
+      const ia = (islandAcc[ids[pi]] ??= { x: 0, y0: Infinity, y1: -Infinity, c: 0 });
+      ia.x += x; ia.y0 = Math.min(ia.y0, y); ia.y1 = Math.max(ia.y1, y); ia.c++;
+      dots.push({ x, y, r: step * 0.28, fill: ISLAND, kind: "island", owner: -1, dist: 0 });
       continue;
     }
 
     const st = state.get(k);
-    if (st && (st.edge || st.filled)) {
-      dots.push({
-        x, y,
-        r: step * (st.edge ? 0.36 : 0.4 + 0.08 * st.s),
-        fill: amber(1),
-        lit: true,
-        owner: st.owner,
-        delay: Math.round(200 + st.dist * 8),
-        tw: Math.round(2600 + rand() * 3400),
-      });
+    if (st?.on) {
+      dots.push({ x, y, r: step * (0.36 + 0.06 * st.s), fill: mix(1), kind: "lit", owner: st.owner, dist: st.dist });
       continue;
     }
 
-    // Anh sang loang quanh tinh nhieu suat (chi tren dat chua co quan).
+    // Mau xanh loang ra dat xung quanh (ca phan rong ben trong tinh it suat).
     let heat = 0, owner = -1, dist = 0;
-    if (!st) {
-      for (const h of hots) {
-        const s = Math.sqrt(h.portions / maxP);
-        const R = 6 + 52 * s * s;
-        const d = Math.hypot(x - h.cx, y - h.cy);
-        if (d >= R) continue;
-        const v = Math.pow(1 - d / R, 1.6) * 0.55 * s;
-        if (v > heat) { heat = v; owner = h.idx; dist = d; }
-      }
+    for (const h of hots) {
+      const s = Math.sqrt(h.portions / maxP);
+      const R = 20 + 84 * s;
+      const d = Math.hypot(x - h.cx, y - h.cy);
+      if (d >= R) continue;
+      const v = Math.pow(1 - d / R, 1.1) * (0.5 + 0.4 * s);
+      if (v > heat) { heat = v; owner = h.idx; dist = d; }
     }
-    if (heat > 0.04) {
-      dots.push({ x, y, r: step * (0.26 + 0.1 * heat), fill: amber(0.25 + heat), lit: true, owner, delay: Math.round(400 + dist * 8), tw: 0 });
+    if (heat > 0.06) {
+      dots.push({ x, y, r: step * (0.27 + 0.1 * heat), fill: mix(0.12 + heat * 0.8), kind: "halo", owner, dist });
     } else {
-      dots.push({ x, y, r: step * 0.26, fill: LAND, lit: false, owner: -1, delay: 0, tw: 0 });
+      dots.push({ x, y, r: step * 0.26, fill: mix(0), kind: "land", owner: -1, dist: 0 });
     }
   }
 
-  const islandPos: Record<string, { x: number; y: number }> = {};
-  for (const [id, a] of Object.entries(islandAcc)) islandPos[id] = { x: a.x / a.c, y: a.y };
+  const islandPos: Record<string, { x: number; y0: number; y1: number }> = {};
+  for (const [id, a] of Object.entries(islandAcc)) islandPos[id] = { x: a.x / a.c, y0: a.y0 - step, y1: a.y1 + step };
 
   const pad = step;
   const box = { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
