@@ -7,10 +7,10 @@ import type { PublicOverview } from "@/lib/publicOverview";
 // three.js chi tai o trinh duyet (WebGL), khong render phia server.
 const VietnamTerrain3D = dynamic(() => import("@/components/VietnamTerrain3D"), { ssr: false });
 
-// Ban do nam trong khung duoi so lon va ben trai o dang nhap (xem CSS .presence-terrain);
-// camera tu thu phong cho vua khung.
-const MAP_VIEW = { target: [430, 436] as [number, number], fit: 1.04 };
-const MAP_VIEW_NARROW = { target: [406, 436] as [number, number], fit: 1.02 };
+// Ban do lap kin phan con lai cua cot trai (duoi so lon); camera tu thu phong vua khung.
+// Lech tam sang phai ~90 don vi SVG de chua cho cot nhan tinh o phia tay.
+const MAP_VIEW = { target: [318, 480] as [number, number], fit: 0.94 };
+const MAP_VIEW_NARROW = { target: [406, 436] as [number, number], fit: 0.92 };
 
 function vnDate(iso: string) {
   const [y, m, d] = iso.split("-");

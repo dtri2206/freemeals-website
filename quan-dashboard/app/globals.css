@@ -1226,22 +1226,24 @@ a {
   --paper-muted: rgba(255, 255, 255, 0.66);
   --paper-red: #ffffff;
 }
-/* Trang dang nhap: ban do 3D phu toan man hinh, form la 1 o trang bo goc noi ben phai. */
+/* Trang dang nhap: nen navy toan man hinh, luoi 2 cot can deu 2 ben.
+   Trai: logo + so lon + ban do lap kin phan con lai. Phai: o dang nhap trang bo goc, can giua doc. */
 .login-shell {
-  position: relative;
-  overflow: hidden;
+  --edge: max(48px, calc((100vw - 1240px) / 2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  column-gap: 72px;
   min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
+  padding: 40px var(--edge);
   background: linear-gradient(190deg, #0a2a56 0%, #0d3f85 65%, #124ea0 100%);
 }
 .login-aside {
-  position: absolute;
-  inset: 0;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 28px 48px 24px;
+  gap: 32px;
+  min-height: calc(100dvh - 80px);
   color: var(--paper-ink);
 }
 .login-brand {
@@ -1260,20 +1262,11 @@ a {
 
 
 .login-main {
-  position: relative;
-  z-index: 2;
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  padding: 32px clamp(24px, 6vw, 96px);
-  pointer-events: none; /* de keo xoay ban do o phan trong; rieng o form nhan chuot */
 }
 .login-panel {
-  pointer-events: auto;
   width: 100%;
-  max-width: 440px;
   padding: 40px 40px 30px;
   background: #fff;
   border-radius: 24px;
@@ -1410,12 +1403,13 @@ a {
   text-align: center;
 }
 
-@media (max-width: 860px) {
-  /* Dien thoai: logo -> o dang nhap (quan dang nhap moi ngay, khong phai cuon) -> so lon,
+@media (max-width: 1024px) {
+  /* May tinh bang / dien thoai: logo -> o dang nhap (quan dang nhap moi ngay, khong phai cuon) -> so lon,
      ban do va danh sach tinh. aside "display: contents" de xep thu tu bang order. */
   .login-shell {
     display: flex;
     flex-direction: column;
+    padding: 0;
   }
   .login-aside {
     display: contents;
@@ -1433,7 +1427,16 @@ a {
     justify-content: center;
     padding: 0 16px;
   }
+  /* moi khoi cung 1 cot giua, rong toi da 520px (may tinh bang khong bi keo gian) */
+  .login-brand,
+  .presence {
+    width: 100%;
+    max-width: 560px;
+    align-self: center;
+  }
   .login-panel {
+    max-width: 520px;
+    margin: 0 auto;
     padding: 26px 20px 22px;
     border-radius: 20px;
   }
@@ -1444,7 +1447,7 @@ a {
   }
 }
 
-/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (20/12b) ==== */
+/* ==== Logo chu "Mi Sai Gon 0vnd" tren the mau kem (20/12h) ==== */
 .brand-logo {
   display: inline-flex;
   align-items: center;
@@ -1566,7 +1569,7 @@ button.vn-pin {
   max-width: 560px;
 }
 .presence-figure {
-  font-size: clamp(48px, 5.4vw, 76px);
+  font-size: clamp(44px, min(5.4vw, 8.5vh), 76px);
   font-weight: 800;
   line-height: 0.95;
   letter-spacing: -0.03em;
@@ -1585,17 +1588,13 @@ button.vn-pin {
 }
 /* Ban do 3D phu kin nua trai, chu nam de len tren. */
 .presence-map {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
+  position: relative;
+  flex: 1;
+  min-height: 380px;
 }
-/* Khung ve ban do: duoi logo + so lon, ben trai o dang nhap -> chu khong bao gio de len ban do */
 .terrain3d.presence-terrain {
   position: absolute;
-  top: 300px;
-  bottom: 16px;
-  left: 24px;
-  right: calc(440px + clamp(24px, 6vw, 96px) + 24px);
+  inset: 0;
 }
 
 /* Danh sach tinh duoi ban do (chi dien thoai) */
@@ -1637,7 +1636,7 @@ button.vn-pin {
 .presence-head {
   max-width: 400px;
 }
-@media (max-width: 860px) {
+@media (max-width: 1024px) {
   .presence-figure {
     font-size: 52px;
   }
@@ -1645,9 +1644,9 @@ button.vn-pin {
     font-size: 16px;
   }
   .presence-map {
-    position: relative;
-    inset: auto;
-    height: 420px;
+    flex: none;
+    height: min(440px, 110vw);
+    min-height: 0;
     margin: -8px -20px 0;
   }
   .terrain3d.presence-terrain {

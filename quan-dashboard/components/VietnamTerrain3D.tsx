@@ -18,21 +18,24 @@ const vnMap = vnMapRaw as unknown as SvgMapData;
 export type TerrainDatum = { province: string; portions: number; locations?: number };
 /** target: diem nhin (toa do SVG 812x873); fit: le quanh ban do (1 = vua khit). */
 export type TerrainView = { target: [number, number]; fit: number };
-const DEFAULT_VIEW: TerrainView = { target: [406, 436], fit: 1.08 };
+const DEFAULT_VIEW: TerrainView = { target: [318, 436], fit: 1.04 };
 
 const UNIT = 0.02; // 1 don vi SVG = 0.02 don vi the gioi (ca nuoc ~16 x 17)
-const BASE_H = 3; // do day mat dat lien (don vi SVG)
-const COL_MIN = 8; // cot thap nhat (tinh it suat van thay)
-const COL_MAX = 150; // cot cua tinh nhieu suat nhat
-const COL_R = 9; // ban kinh cot
+const BASE_H = 6; // do day mat dat lien (don vi SVG) -> co mep day, net sac
+const COL_MIN = 10; // cot thap nhat (tinh it suat van thay)
+const COL_MAX = 210; // cot cua tinh nhieu suat nhat
+const COL_R = 10; // ban kinh cot
 
 const COLOR = {
-  land: new THREE.Color("#dbe5f2"),
-  landEdge: new THREE.Color("#9db2cf"),
-  served: new THREE.Color("#f4cf7e"),
-  servedEdge: new THREE.Color("#c99a3a"),
-  column: new THREE.Color("#efb143"),
-  island: new THREE.Color("#dbe5f2"),
+  land: new THREE.Color("#e6edf7"),
+  landSide: new THREE.Color("#7f9cc6"),
+  landEdge: new THREE.Color("#a9bcd8"),
+  served: new THREE.Color("#f6d68f"),
+  servedSide: new THREE.Color("#c8953a"),
+  servedEdge: new THREE.Color("#d9ab55"),
+  columnSide: new THREE.Color("#eaa733"),
+  columnTop: new THREE.Color("#ffe3a3"),
+  island: new THREE.Color("#e6edf7"),
 };
 
 type Callout = { key: string; name: string; detail: string };
@@ -91,29 +94,17 @@ export default function VietnamTerrain3D({
       if (!renderer.getContext()) throw new Error("no webgl");
       renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       host.prepend(renderer.domElement);
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
       // Anh sang mem kieu do choi: troi trang / dat navy + 1 nguon nang tu tay bac co bong.
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x1b3f78, 1.9));
-      const sun = new THREE.DirectionalLight(0xffffff, 2.1);
-      sun.position.set(-6, 14, -4);
-      sun.castShadow = true;
-      sun.shadow.mapSize.set(2048, 2048);
-      Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
-      sun.shadow.radius = 4;
+      // Anh sang ro canh (khong bong mo): troi + 1 nguon nang tu tay bac lam mat ben toi hon.
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x2a4d86, 2.2));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+      sun.position.set(-6, 10, 3);
       scene.add(sun);
-
-      // Mat bien trong suot chi de hung bong cua cac khoi.
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.28 }));
-      ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
-      scene.add(ground);
-      disposables.push(ground.geometry, ground.material as THREE.Material);
 
       const byName = new Map(data.map((d) => [normalizeProvince(d.province), d]));
       const maxPortions = Math.max(1, ...data.map((d) => d.portions));
@@ -147,18 +138,18 @@ export default function VietnamTerrain3D({
           bevelEnabled: false,
           curveSegments: 4,
         });
-        const top = served ? COLOR.served : isIsland ? COLOR.island : COLOR.land;
-        const mat = new THREE.MeshLambertMaterial({ color: top, side: THREE.DoubleSide });
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.receiveShadow = true;
+        // ExtrudeGeometry: nhom 0 = mat tren/duoi, nhom 1 = thanh ben (mep day mau dam hon)
+        const capMat = new THREE.MeshLambertMaterial({ color: served ? COLOR.served : isIsland ? COLOR.island : COLOR.land, side: THREE.DoubleSide });
+        const sideMat = new THREE.MeshLambertMaterial({ color: served ? COLOR.servedSide : COLOR.landSide, side: THREE.DoubleSide });
+        const mesh = new THREE.Mesh(geo, [capMat, sideMat]);
         map.add(mesh);
         // Duong ranh tinh: canh tren + cac goc, mau dam hon mat khoi mot chut.
         const edges = new THREE.LineSegments(
           new THREE.EdgesGeometry(geo, 35),
-          new THREE.LineBasicMaterial({ color: served ? COLOR.servedEdge : COLOR.landEdge, transparent: true, opacity: 0.55 }),
+          new THREE.LineBasicMaterial({ color: served ? COLOR.servedEdge : COLOR.landEdge }),
         );
         map.add(edges);
-        disposables.push(geo, mat, edges.geometry, edges.material as THREE.Material);
+        disposables.push(geo, capMat, sideMat, edges.geometry, edges.material as THREE.Material);
 
         geo.computeBoundingBox();
         const bb = geo.boundingBox!;
@@ -168,13 +159,14 @@ export default function VietnamTerrain3D({
         if (served && d) {
           // Cot tron giua tinh, cao theo so suat (tuyen tinh de so sanh dung ti le).
           const colH = COL_MIN + (COL_MAX - COL_MIN) * (d.portions / maxPortions);
-          const colGeo = new THREE.CylinderGeometry(COL_R * UNIT, COL_R * UNIT, colH * UNIT, 32);
-          const colMat = new THREE.MeshLambertMaterial({ color: COLOR.column });
-          const col = new THREE.Mesh(colGeo, colMat);
+          const colGeo = new THREE.CylinderGeometry(COL_R * UNIT, COL_R * UNIT, colH * UNIT, 48);
+          // CylinderGeometry: nhom 0 = than, 1 = mat tren, 2 = mat duoi
+          const colSide = new THREE.MeshLambertMaterial({ color: COLOR.columnSide });
+          const colTop = new THREE.MeshBasicMaterial({ color: COLOR.columnTop });
+          const col = new THREE.Mesh(colGeo, [colSide, colTop, colSide]);
           col.position.copy(toWorld(cx, cy, BASE_H + colH / 2));
-          col.castShadow = true;
           scene.add(col);
-          disposables.push(colGeo, colMat);
+          disposables.push(colGeo, colSide, colTop);
           anchors.set(loc.id, toWorld(cx, cy, BASE_H + colH));
         }
       }
@@ -182,9 +174,9 @@ export default function VietnamTerrain3D({
       // Camera: huong nhin co dinh tu phia nam; lui ra vua du de ca ban do (ke ca 2 quan dao
       // va cot cao nhat) nam gon trong khung, du khung rong hay hep.
       const target = toWorld(view.target[0], view.target[1], 0);
-      const viewDir = new THREE.Vector3(0.9, 15.5, 11.5).normalize();
-      const mapW = vbW * UNIT + 1.2; // rong ca nuoc + le cho nhan
-      const mapH = vbH * UNIT * 0.82 + (COL_MAX * UNIT) * 0.6; // sau (nhin nghieng) + cot
+      const viewDir = new THREE.Vector3(0.6, 12.5, 11.5).normalize(); // nghieng ~43 do de cot ra dang cot
+      const mapW = vbW * UNIT + 3.8; // rong ca nuoc + le ben trai cho cot nhan tinh
+      const mapH = vbH * UNIT * 0.74 + COL_MAX * UNIT * 0.6; // sau (nhin nghieng) + cot
       const fitCamera = (aspect: number) => {
         const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
         const dist = (view.fit * Math.max(mapH, mapW / aspect)) / (2 * tan);
@@ -238,7 +230,7 @@ export default function VietnamTerrain3D({
         const pts = callouts
           .filter((c) => anchors.has(c.key))
           .map((c) => ({ c, ...toScreen(anchors.get(c.key)!) }))
-          .sort((a, b) => a.y - b.y);
+          .sort((a, b) => a.y - b.y); // theo dinh cot -> duong dan khong cat nhau
         const colX = Math.max(LABEL_W, Math.min(...pts.map((p) => p.x)) - (narrow ? 26 : 40));
         let lastY = -Infinity;
         for (const p of pts) {
