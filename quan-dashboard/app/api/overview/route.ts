@@ -5,8 +5,6 @@ import { vnToday } from "@/lib/vnTime";
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
 
-/** Canh bao khi 1 diem ban co NHIEU HON so suat vang lai nay trong 1 ngay. */
-const CASUAL_ALERT_THRESHOLD = 7;
 /** Che do "Tat ca": canh bao xet 30 ngay gan nhat (tinh ca hom nay). */
 const ALERT_RECENT_DAYS = 30;
 
@@ -64,7 +62,148 @@ type ManualRow = {
   note: string | null;
 };
 
-type CasualRow = { location_code: string; phone: string | null; registered_at: string };
+type CasualRow = { location_code: string; phone: string | null; full_name: string | null; registered_at: string };
+
+// --- Canh bao vang lai ---------------------------------------------------------
+// Khong canh bao theo "so luot/ngay" (quan dong khach thi ngay nao cung vuot) ma
+// theo dau hieu that su dang ngo, tinh rieng cho tung diem ban trong khung xet:
+//  1. 1 so dien thoai dung cho nhieu ten khac nhau (dang ky ho / do so),
+//  2. 1 ngay tang dot bien so voi ngay thuong cua chinh quan do,
+//  3. cung 1 ten dang ky 2 lan trong 1 ngay.
+/** SDT "dung chung": >= 5 luot va >= 3 ten khac nhau. */
+const SHARED_MIN_SIGNUPS = 5;
+const SHARED_MIN_NAMES = 3;
+/** "Can kiem tra" khi 1 SDT chiem >= 30% so luot (va >= 5 ten). */
+const TOP_PHONE_SHARE = 0.3;
+/** Ngay dot bien: >= 2 lan trung vi ngay co luot, va >= 15 luot. */
+const SPIKE_RATIO = 2;
+const SPIKE_MIN = 15;
+/** Trung ten trong ngay: 1 lan co the la 2 nguoi trung ten -> chi bao tu 2 lan, "Can kiem tra" tu 3. */
+const DUP_MIN = 2;
+const DUP_HIGH = 3;
+
+type AlertLevel = "high" | "watch";
+type AlertItem = {
+  code: string;
+  name: string;
+  province: string;
+  level: AlertLevel;
+  total: number;
+  phones: number;
+  days: number;
+  /** So luot moi ngay, tu alerts.from den alerts.to. */
+  daily: number[];
+  /** Vi tri cac ngay dot bien trong mang daily. */
+  spikes: number[];
+  reasons: string[];
+};
+
+const nf = (n: number) => n.toLocaleString("vi-VN");
+const foldName = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const dm = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+
+function median(xs: number[]): number {
+  if (!xs.length) return 0;
+  const a = xs.slice().sort((x, y) => x - y);
+  const m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+
+function detectAlerts(
+  rows: CasualRow[],
+  from: string,
+  to: string,
+  info: (code: string) => { name: string; province: string }
+): AlertItem[] {
+  const dayList: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) dayList.push(d);
+  const dayIdx = new Map(dayList.map((d, i) => [d, i]));
+
+  type Acc = { daily: number[]; phones: Map<string, { n: number; names: Set<string> }>; dayNames: Map<string, number> };
+  const byLoc = new Map<string, Acc>();
+  for (const r of rows) {
+    const day = vnToday(new Date(r.registered_at));
+    const i = dayIdx.get(day);
+    if (i === undefined) continue;
+    let a = byLoc.get(r.location_code);
+    if (!a) {
+      a = { daily: dayList.map(() => 0), phones: new Map(), dayNames: new Map() };
+      byLoc.set(r.location_code, a);
+    }
+    a.daily[i] += 1;
+    const name = foldName(r.full_name ?? "");
+    const phone = (r.phone ?? "").replace(/\D/g, "");
+    if (phone) {
+      const ph = a.phones.get(phone) ?? { n: 0, names: new Set<string>() };
+      ph.n += 1;
+      if (name) ph.names.add(name);
+      a.phones.set(phone, ph);
+    }
+    if (name) a.dayNames.set(`${day}|${name}`, (a.dayNames.get(`${day}|${name}`) ?? 0) + 1);
+  }
+
+  const out: AlertItem[] = [];
+  for (const [code, a] of byLoc) {
+    const total = a.daily.reduce((x, y) => x + y, 0);
+    const active = a.daily.filter((n) => n > 0);
+    const reasons: string[] = [];
+    let high = false;
+    let watch = false;
+
+    // 1. SDT dung chung
+    const shared = [...a.phones.entries()]
+      .filter(([, v]) => v.n >= SHARED_MIN_SIGNUPS && v.names.size >= SHARED_MIN_NAMES)
+      .sort((x, y) => y[1].n - x[1].n);
+    if (shared.length) {
+      const [tail, top] = [shared[0][0].slice(-3), shared[0][1]];
+      const share = top.n / total;
+      reasons.push(
+        `SĐT đuôi …${tail} đứng tên ${nf(top.n)} lượt (${Math.round(share * 100)}%) với ${nf(top.names.size)} tên khác nhau` +
+          (shared.length > 1 ? `; thêm ${shared.length - 1} SĐT khác cũng dùng cho nhiều tên` : "")
+      );
+      if (share >= TOP_PHONE_SHARE && top.names.size >= 5) high = true;
+      else watch = true;
+    }
+
+    // 2. Ngay dot bien
+    const med = median(active);
+    const spikes = a.daily
+      .map((n, i) => ({ n, i }))
+      .filter((x) => x.n >= SPIKE_MIN && x.n >= med * SPIKE_RATIO && active.length >= 5);
+    if (spikes.length) {
+      const peak = spikes.reduce((p, x) => (x.n > p.n ? x : p));
+      reasons.push(
+        `${spikes.length > 1 ? `${spikes.length} ngày tăng đột biến, cao nhất ` : "Tăng đột biến "}${dm(dayList[peak.i])}: ` +
+          `${nf(peak.n)} lượt, ngày thường khoảng ${nf(Math.round(med))}`
+      );
+      high = true;
+    }
+
+    // 3. Trung ten trong ngay
+    const dups = [...a.dayNames.values()].reduce((x, n) => x + (n > 1 ? n - 1 : 0), 0);
+    if (dups >= DUP_MIN) {
+      reasons.push(`${nf(dups)} lần cùng một tên đăng ký lại trong cùng ngày`);
+      if (dups >= DUP_HIGH) high = true;
+      else watch = true;
+    }
+
+    if (!high && !watch) continue;
+    const { name, province } = info(code);
+    out.push({
+      code,
+      name,
+      province,
+      level: high ? "high" : "watch",
+      total,
+      phones: a.phones.size,
+      days: active.length,
+      daily: a.daily,
+      spikes: spikes.map((x) => x.i),
+      reasons,
+    });
+  }
+  return out.sort((x, y) => (x.level === y.level ? y.total - x.total : x.level === "high" ? -1 : 1));
+}
 
 type Counter = { portions: number; amount: number; casual: number };
 
@@ -116,7 +255,7 @@ export async function GET(request: NextRequest) {
         ? serviceSelect<CasualRow[]>(
             "casual_meal_signups",
             [
-              "select=location_code,phone,registered_at",
+              "select=location_code,phone,full_name,registered_at",
               `registered_at=gte.${encodeURIComponent(vnMidnightIso(alertFrom))}`,
               `registered_at=lt.${encodeURIComponent(vnMidnightIso(alertToExclusive))}`,
               "limit=50000",
@@ -125,42 +264,14 @@ export async function GET(request: NextRequest) {
         : Promise.resolve([] as CasualRow[]),
     ]);
 
-    // --- Canh bao: (ngay, diem ban) co > 7 suat vang lai ---------------------
-    const dayLoc = new Map<string, { day: string; code: string; count: number; phones: Set<string> }>();
-    for (const r of casualRows) {
-      const day = vnToday(new Date(r.registered_at));
-      const key = `${day}|${r.location_code}`;
-      let e = dayLoc.get(key);
-      if (!e) {
-        e = { day, code: r.location_code, count: 0, phones: new Set() };
-        dayLoc.set(key, e);
-      }
-      e.count += 1;
-      const phone = (r.phone ?? "").replace(/\D/g, "");
-      if (phone) e.phones.add(phone);
-    }
+    // --- Canh bao vang lai theo dau hieu (xem detectAlerts) ---------------------
     const locByCode = new Map(overview.locations.map((l) => [l.code, l]));
-    const alertCodes = new Set<string>();
-    const alertsByDay = new Map<string, { code: string; name: string; province: string; count: number; phones: number }[]>();
-    for (const e of dayLoc.values()) {
-      if (e.count <= CASUAL_ALERT_THRESHOLD) continue;
-      const loc = locByCode.get(e.code);
-      alertCodes.add(e.code);
-      const list = alertsByDay.get(e.day) ?? [];
-      list.push({
-        code: e.code,
-        name: loc?.name ?? e.code,
-        province: loc?.province?.trim() || UNASSIGNED_PROVINCE,
-        count: e.count,
-        phones: e.phones.size,
-      });
-      alertsByDay.set(e.day, list);
-    }
-    const alertDays = Array.from(alertsByDay.entries())
-      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
-      .map(([day, items]) => ({ day, items: items.sort((a, b) => b.count - a.count) }));
-    const alertDayCountByCode = new Map<string, number>();
-    for (const d of alertDays) for (const it of d.items) alertDayCountByCode.set(it.code, (alertDayCountByCode.get(it.code) ?? 0) + 1);
+    const alertTo = addDays(alertToExclusive, -1);
+    const alertItems = detectAlerts(casualRows, alertFrom, alertTo, (code) => {
+      const loc = locByCode.get(code);
+      return { name: loc?.name ?? code, province: loc?.province?.trim() || UNASSIGNED_PROVINCE };
+    });
+    const alertLevelByCode = new Map(alertItems.map((it) => [it.code, it.level]));
 
     // --- Gom theo tinh ---------------------------------------------------------
     type LocOut = {
@@ -173,7 +284,7 @@ export async function GET(request: NextRequest) {
       month: Counter;
       cumulative: Counter;
       anomalyFlag: boolean;
-      alertDays: number;
+      alertLevel: AlertLevel | null;
     };
     const buckets = new Map<string, { province: string; month: Counter; cumulative: Counter; anomalyFlag: boolean; locations: LocOut[] }>();
     const bucketOf = (province: string) => {
@@ -204,7 +315,8 @@ export async function GET(request: NextRequest) {
       const b = bucketOf(loc.province?.trim() || UNASSIGNED_PROVINCE);
       addTo(b.month, month);
       addTo(b.cumulative, cumulative);
-      const flagged = alertCodes.has(loc.code);
+      const level = alertLevelByCode.get(loc.code) ?? null;
+      const flagged = level !== null;
       b.anomalyFlag ||= flagged;
       b.locations.push({
         code: loc.code,
@@ -216,7 +328,7 @@ export async function GET(request: NextRequest) {
         month,
         cumulative,
         anomalyFlag: flagged,
-        alertDays: alertDayCountByCode.get(loc.code) ?? 0,
+        alertLevel: level,
       });
     }
 
@@ -238,7 +350,7 @@ export async function GET(request: NextRequest) {
         month: zero(),
         cumulative,
         anomalyFlag: false,
-        alertDays: 0,
+        alertLevel: null,
       });
     }
 
@@ -274,10 +386,9 @@ export async function GET(request: NextRequest) {
       manualTotal: { portions: manualPortions, amount: manualAmount, entries: manualRows.length },
       provinces,
       alerts: {
-        threshold: CASUAL_ALERT_THRESHOLD,
         from: alertFrom,
-        to: addDays(alertToExclusive, -1),
-        days: alertDays,
+        to: alertTo,
+        items: alertItems,
       },
       serverTime: new Date().toISOString(),
     });

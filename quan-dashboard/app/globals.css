@@ -782,6 +782,142 @@ a {
   max-width: 78ch;
 }
 
+/* ---- Canh bao vang lai: moi diem ban 1 dong, ly do ben trai, cot theo ngay ben phai ---- */
+.loc-flag.is-watch {
+  color: var(--color-text-muted);
+}
+.al-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.al-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
+  gap: 16px 40px;
+  align-items: start;
+  padding: 18px 0;
+  border-top: 1px solid #eef1f4;
+}
+.al-item:first-child {
+  border-top: 0;
+  padding-top: 8px;
+}
+.al-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+}
+.al-level {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.al-item.is-high .al-level {
+  background: var(--color-warn-light);
+  color: #a24400;
+}
+.al-item.is-watch .al-level {
+  background: #eef2f7;
+  color: #4a5a70;
+}
+.al-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.al-meta {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.al-reasons {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.al-reasons li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.al-reasons li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #b0bccd;
+}
+.al-item.is-high .al-reasons li::before {
+  background: var(--color-warn);
+}
+.al-chart {
+  margin: 0;
+  min-width: 0;
+}
+.al-chart-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+.al-chart-top .mono {
+  color: var(--ink);
+  font-weight: 600;
+}
+.al-chart svg {
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: visible;
+}
+.al-base {
+  stroke: #dfe5ec;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.al-bar {
+  fill: #9fb4d3;
+  transition: fill 120ms ease;
+}
+.al-bar.is-spike {
+  fill: var(--color-warn);
+}
+.al-bar.is-hover {
+  fill: var(--color-primary-dark);
+}
+.al-bar.is-spike.is-hover {
+  fill: #b34d00;
+}
+.al-chart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 760px) {
+  .al-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- Xuat bao cao: o nhap ngay gio + bang bao cao (giong ban cu) ---- */
 .report-field {
   background: #fff;
@@ -1343,20 +1479,6 @@ button.vn-pin {
   font-weight: 600;
   vertical-align: 1px;
   white-space: nowrap;
-}
-.alert-scroll {
-  max-height: 460px;
-}
-.alert-day-row th {
-  position: sticky;
-  top: 34px;
-  z-index: 1;
-  text-align: left;
-  padding: 10px 12px 6px;
-  background: #fff7ec;
-  color: #8a4b08;
-  font-size: 12.5px;
-  font-weight: 700;
 }
 .manual-form {
   display: grid;

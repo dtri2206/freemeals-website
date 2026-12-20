@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import VietnamMap from "@/components/VietnamMap";
 import LocationPriceEditor from "@/components/LocationPriceEditor";
 import ManualLocationsEditor from "@/components/ManualLocationsEditor";
@@ -19,12 +19,25 @@ type LocationRow = {
   note: string | null;
   month: Counter;
   cumulative: Counter;
-  /** Co it nhat 1 ngay vang lai > nguong trong khung canh bao. */
+  /** Co dau hieu bat thuong o suat vang lai trong khung canh bao. */
   anomalyFlag: boolean;
-  alertDays: number;
+  alertLevel: AlertLevel | null;
 };
 
-type AlertItem = { code: string; name: string; province: string; count: number; phones: number };
+type AlertLevel = "high" | "watch";
+type AlertItem = {
+  code: string;
+  name: string;
+  province: string;
+  level: AlertLevel;
+  total: number;
+  phones: number;
+  days: number;
+  daily: number[];
+  spikes: number[];
+  reasons: string[];
+};
+const LEVEL_LABEL: Record<AlertLevel, string> = { high: "Cần kiểm tra", watch: "Theo dõi" };
 
 type ProvinceRow = {
   province: string;
@@ -47,7 +60,7 @@ type OverviewState = {
   fundCumulative: Counter;
   manualTotal: { portions: number; amount: number; entries: number };
   provinces: ProvinceRow[];
-  alerts: { threshold: number; from: string; to: string; days: { day: string; items: AlertItem[] }[] };
+  alerts: { from: string; to: string; items: AlertItem[] };
 };
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
@@ -75,12 +88,6 @@ function vnDate(iso: string) {
 function shortDate(iso: string) {
   const [, m, d] = iso.split("-");
   return `${d}/${m}`;
-}
-
-function weekdayShort(iso: string) {
-  return new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" })
-    .format(new Date(`${iso}T00:00:00Z`))
-    .replace(/^./, (c) => c.toUpperCase());
 }
 
 function casualNote(c: Counter) {
@@ -126,6 +133,26 @@ export default function OverviewPanel() {
   const [showManualEditor, setShowManualEditor] = useState(false);
   const [locQuery, setLocQuery] = useState("");
   const [showIdle, setShowIdle] = useState(false);
+
+  // Bam ra ngoai ban do + danh sach diem ban (hoac Esc) -> bo chon tinh, ve so lieu tong.
+  const bentoRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!selectedProvince) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element;
+      // Menu cua Dropdown nam trong portal (ngoai section) -> khong tinh la "bam ra ngoai".
+      if (bentoRef.current && !bentoRef.current.contains(t) && !t.closest(".dd-pop")) setSelectedProvince(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedProvince(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [selectedProvince]);
 
   const isAll = period === ALL_TIME;
   // Che do "tu khi thanh lap" van goi thang hien tai: API luon tra kem so lieu
@@ -177,8 +204,7 @@ export default function OverviewPanel() {
     },
     { portions: 0, amount: 0 }
   );
-  const alertDays = state?.alerts.days ?? [];
-  const alertCount = alertDays.reduce((n, d) => n + d.items.length, 0);
+  const alertItems = state?.alerts.items ?? [];
   const alertRange = state ? `${vnDate(state.alerts.from)} – ${vnDate(state.alerts.to)}` : "";
   const rankedProvinces = state?.provinces.slice().sort((a, b) => provinceValue(b) - provinceValue(a)) ?? [];
   const provinceOptions = [
@@ -310,7 +336,7 @@ export default function OverviewPanel() {
         <p className="text-center text-[var(--color-text-muted)] py-8">Đang tải...</p>
       ) : state ? (
         <div className={stale ? "is-stale" : undefined} aria-busy={stale}>
-          <section className="bento overview-bento" aria-label="Bản đồ và danh sách điểm bán" style={{ marginTop: 20 }}>
+          <section ref={bentoRef} className="bento overview-bento" aria-label="Bản đồ và danh sách điểm bán" style={{ marginTop: 20 }}>
             <article className="card">
               <div className="card-top">
                 <p className="card-title">Bản đồ theo tỉnh</p>
@@ -384,9 +410,9 @@ export default function OverviewPanel() {
                                 {[!selectedProvince ? loc.province : "", casualNote(main)].filter(Boolean).join(" · ")}
                               </span>
                             )}
-                            {loc.anomalyFlag && (
-                              <span className="loc-flag" title={`Số ngày có trên ${state.alerts.threshold} suất vãng lai, ${alertRange}`}>
-                                {loc.alertDays} ngày vãng lai &gt; {state.alerts.threshold}
+                            {loc.alertLevel && (
+                              <span className={`loc-flag is-${loc.alertLevel}`}>
+                                {LEVEL_LABEL[loc.alertLevel]} suất vãng lai
                               </span>
                             )}
                           </td>
@@ -425,51 +451,39 @@ export default function OverviewPanel() {
               <span className="card-tag">{alertRange}</span>
             </div>
             <p className="anomaly-note">
-              Liệt kê từng ngày có điểm bán ghi nhận <strong>trên {state.alerts.threshold} suất vãng lai</strong> (khách
-              đăng ký mới, mỗi lượt đăng ký tính 1 suất). Cột “SĐT khác nhau” giúp nhận ra nhiều lượt dùng chung một số
-              điện thoại. Đây là gợi ý để kiểm tra, không có nghĩa là sai.
-              {isAll ? " Đang xem 30 ngày gần nhất; chọn tháng ở trên để xem tháng khác." : ""}
+              Điểm bán có dấu hiệu nên xem lại{isAll ? " trong 30 ngày gần nhất" : ""}: một số điện thoại đứng tên nhiều
+              người, ngày tăng đột biến, hoặc một tên đăng ký nhiều lần trong ngày. Đây là gợi ý để kiểm tra, không có
+              nghĩa là sai.
             </p>
-            {alertDays.length === 0 ? (
-              <p className="loc-empty">
-                Không có ngày nào vượt {state.alerts.threshold} suất vãng lai trong khoảng {alertRange}.
-              </p>
+            {alertItems.length === 0 ? (
+              <p className="loc-empty">Không có dấu hiệu bất thường trong khoảng {alertRange}.</p>
             ) : (
-              <>
-                <p className="loc-summary">
-                  {alertCount} lượt cảnh báo trong {alertDays.length} ngày
-                </p>
-                <div className="loc-scroll alert-scroll">
-                  <table className="loc-table">
-                    <thead>
-                      <tr>
-                        <th>Điểm bán</th>
-                        <th className="num">Vãng lai</th>
-                        <th className="num">SĐT khác nhau</th>
-                      </tr>
-                    </thead>
-                    {alertDays.map((d) => (
-                      <tbody key={d.day}>
-                        <tr className="alert-day-row">
-                          <th colSpan={3} scope="rowgroup">
-                            {weekdayShort(d.day)}, {shortDate(d.day)}
-                          </th>
-                        </tr>
-                        {d.items.map((it) => (
-                          <tr key={it.code}>
-                            <td>
-                              <span className="loc-name">{it.name}</span>
-                              <span className="loc-sub">{it.province}</span>
-                            </td>
-                            <td className="num mono strong warn">{it.count}</td>
-                            <td className={`num mono ${it.phones * 2 <= it.count ? "warn" : ""}`}>{it.phones}</td>
-                          </tr>
+              <ul className="al-list">
+                {alertItems.map((it) => (
+                  <li key={it.code} className={`al-item is-${it.level}`}>
+                    <div className="al-text">
+                      <p className="al-head">
+                        <span className="al-level">{LEVEL_LABEL[it.level]}</span>
+                        <span className="al-name">{it.name}</span>
+                      </p>
+                      <p className="al-meta">
+                        {[
+                          it.province,
+                          `${it.total.toLocaleString("vi-VN")} lượt vãng lai`,
+                          `${it.phones.toLocaleString("vi-VN")} số điện thoại`,
+                          `${it.days} ngày có khách`,
+                        ].join(" · ")}
+                      </p>
+                      <ul className="al-reasons">
+                        {it.reasons.map((r) => (
+                          <li key={r}>{r}</li>
                         ))}
-                      </tbody>
-                    ))}
-                  </table>
-                </div>
-              </>
+                      </ul>
+                    </div>
+                    <DailyBars daily={it.daily} spikes={it.spikes} from={state.alerts.from} to={state.alerts.to} />
+                  </li>
+                ))}
+              </ul>
             )}
           </article>
 
@@ -503,4 +517,60 @@ export default function OverviewPanel() {
       ) : null}
     </div>
   );
+}
+
+/** Cot luot vang lai moi ngay trong khung canh bao; ngay dot bien to cam. */
+function DailyBars({ daily, spikes, from, to }: { daily: number[]; spikes: number[]; from: string; to: string }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const max = Math.max(1, ...daily);
+  const spikeSet = new Set(spikes);
+  const W = 6; // moi ngay 6 don vi: cot 4 + khe 2
+  const H = 56;
+  const dayAt = (i: number) => {
+    const d = new Date(`${from}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    return d.toISOString().slice(0, 10);
+  };
+  const h = hover !== null ? { i: hover, day: dayAt(hover), n: daily[hover] } : null;
+  return (
+    <figure className="al-chart">
+      <div className="al-chart-top">
+        <span>Lượt vãng lai mỗi ngày</span>
+        <span className="mono">{h ? `${shortDate(h.day)}: ${h.n} lượt` : `cao nhất ${max}`}</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${daily.length * W} ${H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Lượt vãng lai mỗi ngày từ ${shortDate(from)} đến ${shortDate(to)}, cao nhất ${max} lượt`}
+        onMouseLeave={() => setHover(null)}
+      >
+        <line x1={0} x2={daily.length * W} y1={H - 0.5} y2={H - 0.5} className="al-base" />
+        {daily.map((n, i) => {
+          const bh = n > 0 ? Math.max(2, (n / max) * (H - 2)) : 0;
+          return (
+            <g key={i} onMouseEnter={() => setHover(i)}>
+              <rect x={i * W} y={0} width={W} height={H} fill="transparent" />
+              {bh > 0 && (
+                <path
+                  d={roundTopBar(i * W + 1, H - bh, 4, bh, 1.5)}
+                  className={`al-bar${spikeSet.has(i) ? " is-spike" : ""}${hover === i ? " is-hover" : ""}`}
+                />
+              )}
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption className="al-chart-axis">
+        <span>{shortDate(from)}</span>
+        <span>{shortDate(to)}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** Cot bo tron 2 goc tren, day phang sat truc. */
+function roundTopBar(x: number, y: number, w: number, h: number, r: number) {
+  const rr = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`;
 }

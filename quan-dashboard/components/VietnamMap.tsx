@@ -68,8 +68,8 @@ export default function VietnamMap({
 }: {
   data: ProvinceDatum[];
   selectedProvince?: string | null;
-  /** Bo trong = ban do chi de xem (trang cong khai). */
-  onSelectProvince?: (province: string) => void;
+  /** Bo trong = ban do chi de xem. null = bo chon (ve so lieu tong). */
+  onSelectProvince?: (province: string | null) => void;
   variant?: "light" | "paper";
   pinLabel?: (d: ProvinceDatum) => string;
 }) {
@@ -105,7 +105,17 @@ export default function VietnamMap({
   }, [data]);
 
   return (
-    <div className={`vn-map vn-map-${variant}`}>
+    <div
+      className={`vn-map vn-map-${variant}`}
+      onClick={
+        interactive
+          ? (e) => {
+              // Bam vao bat ky cho nao khong phai tinh co so lieu -> bo chon tinh.
+              if (!(e.target as Element).closest("[data-prov]")) onSelectProvince!(null);
+            }
+          : undefined
+      }
+    >
       <svg viewBox={vnMap.viewBox} role="img" aria-label="Bản đồ Việt Nam theo tỉnh/thành, gồm quần đảo Hoàng Sa và Trường Sa" className="w-full h-auto">
         {vnMap.locations.map((loc) => {
           const island = ISLANDS[loc.id];
@@ -129,8 +139,9 @@ export default function VietnamMap({
               fill={active ? theme.fill(matched!.portions / maxPortions) : theme.neutral}
               stroke={isSelected ? theme.selected : theme.stroke}
               strokeWidth={isSelected ? 2 : 0.6}
-              className={interactive && matched ? "cursor-pointer" : undefined}
-              onClick={interactive && matched ? () => onSelectProvince!(matched.province) : undefined}
+              className={interactive && active ? "cursor-pointer" : undefined}
+              data-prov={interactive && active ? "" : undefined}
+              onClick={interactive && active ? () => onSelectProvince!(isSelected ? null : matched!.province) : undefined}
             >
               <title>{matched ? label(matched) : `${loc.name} · chưa có điểm bán`}</title>
             </path>
@@ -166,7 +177,15 @@ export default function VietnamMap({
         );
         const style = { left: `${p.xPct}%`, top: `${p.yPct}%` };
         return interactive ? (
-          <button key={p.id} type="button" className="vn-pin" style={style} onClick={() => onSelectProvince!(p.datum.province)}>
+          <button
+            key={p.id}
+            type="button"
+            className="vn-pin"
+            style={style}
+            data-prov=""
+            aria-pressed={p.datum.province === selectedProvince}
+            onClick={() => onSelectProvince!(p.datum.province === selectedProvince ? null : p.datum.province)}
+          >
             {content}
           </button>
         ) : (
