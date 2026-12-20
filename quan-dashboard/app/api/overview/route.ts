@@ -95,7 +95,8 @@ type AlertItem = {
   daily: number[];
   /** Vi tri cac ngay dot bien trong mang daily. */
   spikes: number[];
-  reasons: string[];
+  /** text: ngan, hien tren the; hint: giai thich day du (hien khi re chuot). */
+  reasons: { text: string; hint: string }[];
 };
 
 const nf = (n: number) => n.toLocaleString("vi-VN");
@@ -146,7 +147,7 @@ function detectAlerts(
   for (const [code, a] of byLoc) {
     const total = a.daily.reduce((x, y) => x + y, 0);
     const active = a.daily.filter((n) => n > 0);
-    const reasons: string[] = [];
+    const reasons: { text: string; hint: string }[] = [];
     let high = false;
     let watch = false;
 
@@ -157,10 +158,12 @@ function detectAlerts(
     if (shared.length) {
       const [tail, top] = [shared[0][0].slice(-3), shared[0][1]];
       const share = top.n / total;
-      reasons.push(
-        `SĐT đuôi …${tail} đứng tên ${nf(top.n)} lượt (${Math.round(share * 100)}%) với ${nf(top.names.size)} tên khác nhau` +
-          (shared.length > 1 ? `; thêm ${shared.length - 1} SĐT khác cũng dùng cho nhiều tên` : "")
-      );
+      reasons.push({
+        text: `SĐT …${tail}: ${nf(top.n)} lượt, ${nf(top.names.size)} tên`,
+        hint:
+          `Số điện thoại đuôi …${tail} đứng tên ${nf(top.n)} lượt (${Math.round(share * 100)}%) với ${nf(top.names.size)} tên khác nhau.` +
+          (shared.length > 1 ? ` Thêm ${shared.length - 1} SĐT khác cũng dùng cho nhiều tên.` : ""),
+      });
       if (share >= TOP_PHONE_SHARE && top.names.size >= 5) high = true;
       else watch = true;
     }
@@ -172,17 +175,19 @@ function detectAlerts(
       .filter((x) => x.n >= SPIKE_MIN && x.n >= med * SPIKE_RATIO && active.length >= 5);
     if (spikes.length) {
       const peak = spikes.reduce((p, x) => (x.n > p.n ? x : p));
-      reasons.push(
-        `${spikes.length > 1 ? `${spikes.length} ngày tăng đột biến, cao nhất ` : "Tăng đột biến "}${dm(dayList[peak.i])}: ` +
-          `${nf(peak.n)} lượt, ngày thường khoảng ${nf(Math.round(med))}`
-      );
+      reasons.push({
+        text: `Đột biến ${dm(dayList[peak.i])}: ${nf(peak.n)} lượt`,
+        hint:
+          `${spikes.length > 1 ? `${spikes.length} ngày tăng đột biến, cao nhất` : "Tăng đột biến"} ngày ${dm(dayList[peak.i])}: ` +
+          `${nf(peak.n)} lượt, ngày thường khoảng ${nf(Math.round(med))} lượt.`,
+      });
       high = true;
     }
 
     // 3. Trung ten trong ngay
     const dups = [...a.dayNames.values()].reduce((x, n) => x + (n > 1 ? n - 1 : 0), 0);
     if (dups >= DUP_MIN) {
-      reasons.push(`${nf(dups)} lần cùng một tên đăng ký lại trong cùng ngày`);
+      reasons.push({ text: `${nf(dups)} lần trùng tên`, hint: `${nf(dups)} lần cùng một tên đăng ký lại trong cùng ngày.` });
       if (dups >= DUP_HIGH) high = true;
       else watch = true;
     }

@@ -794,8 +794,8 @@ a {
 .al-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 320px);
-  gap: 16px 40px;
-  align-items: start;
+  gap: 14px 40px;
+  align-items: center;
   padding: 18px 0;
   border-top: 1px solid #eef1f4;
 }
@@ -838,31 +838,27 @@ a {
   font-variant-numeric: tabular-nums;
 }
 .al-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  gap: 6px;
 }
+/* Ly do = the ngan; re chuot de xem cau giai thich day du (title). */
 .al-reasons li {
-  position: relative;
-  padding-left: 16px;
-  font-size: 13.5px;
-  line-height: 1.45;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f4f8;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  cursor: help;
 }
-.al-reasons li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.55em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #b0bccd;
-}
-.al-item.is-high .al-reasons li::before {
-  background: var(--color-warn);
+.al-item.is-high .al-reasons li {
+  background: var(--color-warn-light);
+  color: #8a3a00;
 }
 .al-chart {
   margin: 0;

@@ -35,7 +35,7 @@ type AlertItem = {
   days: number;
   daily: number[];
   spikes: number[];
-  reasons: string[];
+  reasons: { text: string; hint: string }[];
 };
 const LEVEL_LABEL: Record<AlertLevel, string> = { high: "Cần kiểm tra", watch: "Theo dõi" };
 
@@ -450,11 +450,6 @@ export default function OverviewPanel() {
               <p className="card-title">Cảnh báo suất vãng lai</p>
               <span className="card-tag">{alertRange}</span>
             </div>
-            <p className="anomaly-note">
-              Điểm bán có dấu hiệu nên xem lại{isAll ? " trong 30 ngày gần nhất" : ""}: một số điện thoại đứng tên nhiều
-              người, ngày tăng đột biến, hoặc một tên đăng ký nhiều lần trong ngày. Đây là gợi ý để kiểm tra, không có
-              nghĩa là sai.
-            </p>
             {alertItems.length === 0 ? (
               <p className="loc-empty">Không có dấu hiệu bất thường trong khoảng {alertRange}.</p>
             ) : (
@@ -467,16 +462,13 @@ export default function OverviewPanel() {
                         <span className="al-name">{it.name}</span>
                       </p>
                       <p className="al-meta">
-                        {[
-                          it.province,
-                          `${it.total.toLocaleString("vi-VN")} lượt vãng lai`,
-                          `${it.phones.toLocaleString("vi-VN")} số điện thoại`,
-                          `${it.days} ngày có khách`,
-                        ].join(" · ")}
+                        {it.total.toLocaleString("vi-VN")} lượt · {it.phones.toLocaleString("vi-VN")} SĐT
                       </p>
                       <ul className="al-reasons">
                         {it.reasons.map((r) => (
-                          <li key={r}>{r}</li>
+                          <li key={r.text} title={r.hint}>
+                            {r.text}
+                          </li>
                         ))}
                       </ul>
                     </div>
@@ -535,7 +527,7 @@ function DailyBars({ daily, spikes, from, to }: { daily: number[]; spikes: numbe
   return (
     <figure className="al-chart">
       <div className="al-chart-top">
-        <span>Lượt vãng lai mỗi ngày</span>
+        <span>Mỗi ngày</span>
         <span className="mono">{h ? `${shortDate(h.day)}: ${h.n} lượt` : `cao nhất ${max}`}</span>
       </div>
       <svg
