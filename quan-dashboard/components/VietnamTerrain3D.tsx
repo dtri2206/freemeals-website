@@ -1,44 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import vnMapRaw from "@svg-maps/vietnam";
 import { normalizeProvince } from "@/lib/provinces";
 
-// Ban do 3D dia hinh that cua Viet Nam: luoi do cao tu AWS Terrain Tiles (z7)
-// va anh do bong nui da dung san trong public/terrain (scripts tao 1 lan, tu
-// host -- trinh duyet khong goi ra ngoai). Tinh co diem ban duoc to sang them
-// tren texture bang ranh gioi tinh cua @svg-maps/vietnam (cung phep chieu Mercator).
+// Ban do 3D kieu "mo hinh do choi": moi tinh la 1 khoi dung tu ranh gioi @svg-maps/vietnam.
+// Dat lien mau kem (nen logo), tinh co diem ban mau do logo va cao theo so suat,
+// bien la nen navy cua trang. Nhan tinh dat ngoai bien, co duong dan ve khoi tinh.
 
-type Meta = {
-  width: number;
-  height: number;
-  svgToTexture: { ox: number; oy: number; sx: number; sy: number };
-  regions: { id: string; name: string; cx: number; cy: number }[];
-};
-type SvgMapData = { locations: { id: string; name: string; path: string }[] };
+type SvgMapData = { viewBox: string; locations: { id: string; name: string; path: string }[] };
 const vnMap = vnMapRaw as unknown as SvgMapData;
 
 export type TerrainDatum = { province: string; portions: number; locations?: number };
+/** target: diem nhin (toa do SVG 812x873); fit: he so lui camera theo ti le khung. */
+export type TerrainView = { target: [number, number]; fit: number };
+const DEFAULT_VIEW: TerrainView = { target: [406, 436], fit: 2.4 };
 
-export type TerrainView = { target: [number, number]; fit: number; dir?: [number, number, number] };
-const DEFAULT_VIEW: TerrainView = { target: [1600, 1860], fit: 1.08 };
+const UNIT = 0.02; // 1 don vi SVG = 0.02 don vi the gioi (ca nuoc ~16 x 17)
+const BASE_H = 7; // do day khoi dat lien (don vi SVG)
+const MAX_RISE = 46; // tinh nhieu suat nhat cao them chung nay
 
-type Label = { key: string; text: string; detail?: string; kind: "province" | "island"; pos: THREE.Vector3 };
+const COLOR = {
+  land: new THREE.Color("#f3e8cf"),
+  landEdge: new THREE.Color("#cdb88f"),
+  served: new THREE.Color("#d6282e"),
+  servedLow: new THREE.Color("#e8826a"),
+  servedEdge: new THREE.Color("#8f1418"),
+  island: new THREE.Color("#f3e8cf"),
+};
 
-const PLANE_W = 15.36; // don vi the gioi, ti le theo anh 3072x3328
-const PLANE_H = 16.64;
-const RELIEF = 0.7; // phong dai do cao (dinh cao nhat ~0.7 don vi)
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
+type Callout = { key: string; name: string; detail: string };
+const ISLANDS = [
+  { key: "hoangsa", name: "Hoàng Sa" },
+  { key: "truongsa", name: "Trường Sa" },
+];
 
 export default function VietnamTerrain3D({
   data,
@@ -54,256 +52,264 @@ export default function VietnamTerrain3D({
   zoomable?: boolean;
   /** Hien khi trinh duyet khong chay duoc WebGL. */
   fallback?: ReactNode;
-  /** Diem camera nhin vao (toa do anh dia hinh) va he so lui camera theo ti le khung. */
   view?: TerrainView;
   /** Khung nhin khi khung hep (< 600px, dien thoai). */
   narrowView?: TerrainView;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const labelRefs = useRef(new Map<string, HTMLSpanElement>());
-  const [labels, setLabels] = useState<Label[]>([]);
+  const calloutRefs = useRef(new Map<string, HTMLSpanElement>());
+  const lineRefs = useRef(new Map<string, SVGPolylineElement>());
+  const islandRefs = useRef(new Map<string, HTMLSpanElement>());
   const [failed, setFailed] = useState(false);
+  // Danh sach nhan tinh tinh thang tu du lieu; vi tri (anchor) do effect 3D tinh.
+  const callouts = useMemo<Callout[]>(() => {
+    const byName = new Map(data.map((d) => [normalizeProvince(d.province), d]));
+    return vnMap.locations.flatMap((loc) => {
+      const d = byName.get(normalizeProvince(loc.name));
+      if (!d || (d.portions <= 0 && !d.locations)) return [];
+      return [{ key: loc.id, name: d.province, detail: `${d.portions.toLocaleString("vi-VN")} suất${d.locations ? ` · ${d.locations} điểm bán` : ""}` }];
+    });
+  }, [data]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let disposed = false;
     let renderer: THREE.WebGLRenderer | null = null;
     let raf = 0;
-    const cleanups: (() => void)[] = [];
+    const disposables: { dispose: () => void }[] = [];
+    let ro: ResizeObserver | null = null;
+    let controls: OrbitControls | null = null;
 
-    (async () => {
-      try {
-        const [meta, shadeImg, heightImg] = await Promise.all([
-          fetch("/terrain/meta.json").then((r) => r.json() as Promise<Meta>),
-          loadImage("/terrain/shade.webp"),
-          loadImage("/terrain/height.png"),
-        ]);
-        if (disposed) return;
+    try {
+      const narrow = host.clientWidth < 600;
+      const view = narrow ? narrowView : wideView;
 
-        const narrow = host.clientWidth < 600;
-        const view = narrow ? narrowView : wideView;
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      if (!renderer.getContext()) throw new Error("no webgl");
+      renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      host.prepend(renderer.domElement);
 
-        // --- texture: anh do bong nui + to sang tinh co diem ban -------------
-        const byName = new Map(data.map((d) => [normalizeProvince(d.province), d]));
-        const maxPortions = Math.max(1, ...data.map((d) => d.portions));
-        const tex = document.createElement("canvas");
-        tex.width = meta.width;
-        tex.height = meta.height;
-        const ctx = tex.getContext("2d")!;
-        ctx.drawImage(shadeImg, 0, 0);
-        const { ox, oy, sx, sy } = meta.svgToTexture;
-        ctx.save();
-        ctx.translate(ox, oy);
-        ctx.scale(sx, sy);
-        // Ranh gioi tinh mo (nhu ban do in), roi tinh co diem ban: sang nhe + vien sang ro.
-        for (const loc of vnMap.locations) {
-          if (loc.id === "hoangsa" || loc.id === "truongsa") continue;
-          ctx.lineWidth = 0.35;
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.28)";
-          ctx.stroke(new Path2D(loc.path));
-        }
-        for (const loc of vnMap.locations) {
-          const d = byName.get(normalizeProvince(loc.name));
-          if (!d || (d.portions <= 0 && !d.locations)) continue;
-          const t = d.portions / maxPortions;
-          const p = new Path2D(loc.path);
-          // Do (mau logo) khong co trong bang mau dia hinh nen luon noi tren nui/dong bang.
-          ctx.fillStyle = `rgba(214, 40, 46, ${0.1 + 0.14 * t})`;
-          ctx.fill(p);
-          ctx.lineWidth = 2.6;
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-          ctx.stroke(p);
-          ctx.lineWidth = 1.3;
-          ctx.strokeStyle = "#d6282e";
-          ctx.stroke(p);
-        }
-        ctx.restore();
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
-        // Mo dan ra 4 canh de tam ban do tan vao nen, khong lo mep hinh chu nhat.
-        ctx.globalCompositeOperation = "destination-in";
-        const fade = 0.14;
-        const gx = ctx.createLinearGradient(0, 0, tex.width, 0);
-        gx.addColorStop(0, "rgba(0,0,0,0)");
-        gx.addColorStop(fade, "rgba(0,0,0,1)");
-        gx.addColorStop(1 - fade, "rgba(0,0,0,1)");
-        gx.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = gx;
-        ctx.fillRect(0, 0, tex.width, tex.height);
-        const gy = ctx.createLinearGradient(0, 0, 0, tex.height);
-        gy.addColorStop(0, "rgba(0,0,0,0)");
-        gy.addColorStop(fade * 0.8, "rgba(0,0,0,1)");
-        gy.addColorStop(1 - fade * 0.6, "rgba(0,0,0,1)");
-        gy.addColorStop(1, "rgba(0,0,0,0)");
-        ctx.fillStyle = gy;
-        ctx.fillRect(0, 0, tex.width, tex.height);
-        ctx.globalCompositeOperation = "source-over";
+      // Anh sang mem kieu do choi: troi trang / dat navy + 1 nguon nang tu tay bac co bong.
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x1b3f78, 1.9));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.1);
+      sun.position.set(-6, 14, -4);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
+      sun.shadow.radius = 4;
+      scene.add(sun);
 
-        // --- do cao: doc lai tu height.png de dat nhan dung tren mat dat -----
-        const hc = document.createElement("canvas");
-        hc.width = heightImg.width;
-        hc.height = heightImg.height;
-        const hctx = hc.getContext("2d", { willReadFrequently: true })!;
-        hctx.drawImage(heightImg, 0, 0);
-        const hdata = hctx.getImageData(0, 0, hc.width, hc.height).data;
-        const heightAt = (tx: number, ty: number) => {
-          const x = Math.min(hc.width - 1, Math.max(0, Math.round((tx / meta.width) * hc.width)));
-          const y = Math.min(hc.height - 1, Math.max(0, Math.round((ty / meta.height) * hc.height)));
-          return (hdata[(y * hc.width + x) * 4] / 255) * RELIEF;
-        };
-        const toWorld = (tx: number, ty: number, lift = 0) =>
-          new THREE.Vector3((tx / meta.width - 0.5) * PLANE_W, heightAt(tx, ty) + lift, (ty / meta.height - 0.5) * PLANE_H);
+      // Mat bien trong suot chi de hung bong cua cac khoi.
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.28 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      disposables.push(ground.geometry, ground.material as THREE.Material);
 
-        // --- scene ---------------------------------------------------------
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        if (!renderer.getContext()) throw new Error("no webgl");
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        host.prepend(renderer.domElement);
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+      const byName = new Map(data.map((d) => [normalizeProvince(d.province), d]));
+      const maxPortions = Math.max(1, ...data.map((d) => d.portions));
+      const [, , vbW, vbH] = vnMap.viewBox.split(/\s+/).map(Number);
+      const cx0 = vbW / 2;
+      const cy0 = vbH / 2;
+      // SVG (x phai, y xuong) -> the gioi (x phai, z ve phia nguoi xem, y len)
+      const toWorld = (x: number, y: number, h: number) =>
+        new THREE.Vector3((x - cx0) * UNIT, h * UNIT, (y - cy0) * UNIT);
 
-        const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-        const segX = small ? 420 : 840;
-        const geo = new THREE.PlaneGeometry(PLANE_W, PLANE_H, segX, Math.round((segX * meta.height) / meta.width));
-        geo.rotateX(-Math.PI / 2);
-        const colorTex = new THREE.CanvasTexture(tex);
-        colorTex.colorSpace = THREE.SRGBColorSpace;
-        colorTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-        const dispTex = new THREE.Texture(heightImg);
-        dispTex.needsUpdate = true;
-        const mat = new THREE.MeshLambertMaterial({ map: colorTex, displacementMap: dispTex, displacementScale: RELIEF, transparent: true });
-        scene.add(new THREE.Mesh(geo, mat));
-        scene.add(new THREE.AmbientLight(0xffffff, Math.PI));
+      const loader = new SVGLoader();
+      const map = new THREE.Group();
+      map.rotation.x = Math.PI / 2; // mat phang XY cua SVG -> mat dat XZ, khoi dung len tren
+      map.scale.set(UNIT, UNIT, -UNIT);
+      map.position.set(-cx0 * UNIT, 0, -cy0 * UNIT);
+      scene.add(map);
 
-        // Khung nhin: nhin xuong Viet Nam tu phia nam, nghieng ~50 do.
-        const target = toWorld(view.target[0], view.target[1], 0);
-        target.y = 0;
-        // Huong nhin co dinh; khoang cach tinh theo ti le khung de man hinh hep
-        // (dien thoai) van thay du ca nuoc + 2 quan dao.
-        const viewDir = new THREE.Vector3(...(view.dir ?? [1.5, 17.2, 14.2]));
-        const baseDist = viewDir.length();
-        viewDir.normalize();
-        const fitCamera = (aspect: number) => {
-          const d = baseDist * Math.min(2.4, Math.max(0.7, view.fit / aspect));
-          camera.position.copy(target).addScaledVector(viewDir, d);
-        };
-        fitCamera(1.6);
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.target.copy(target);
-        controls.enableDamping = true;
-        controls.enablePan = false;
-        controls.enableZoom = zoomable;
-        // Man hinh cam ung: tat xoay de vuot ngon tay van cuon duoc trang.
-        if (window.matchMedia("(pointer: coarse)").matches) {
-          controls.enabled = false;
-          renderer.domElement.style.touchAction = "auto";
-          host.classList.add("is-static");
-        }
-        controls.minDistance = 7;
-        controls.maxDistance = 30;
-        controls.minPolarAngle = 0.15;
-        controls.maxPolarAngle = 1.15;
-        controls.update();
+      const anchors = new Map<string, THREE.Vector3>();
 
-        // --- nhan: tinh co diem ban + 2 quan dao ---------------------------
-        const svgToTex = (cx: number, cy: number) => [ox + cx * sx, oy + cy * sy] as const;
-        const next: Label[] = [];
-        for (const r of meta.regions) {
-          if (r.id === "hoangsa" || r.id === "truongsa") {
-            const [tx, ty] = svgToTex(r.cx, r.cy);
-            next.push({ key: r.id, kind: "island", text: `${narrow ? "QĐ." : "Quần đảo"} ${r.id === "hoangsa" ? "Hoàng Sa" : "Trường Sa"}`, pos: toWorld(tx, ty, 0.05) });
-            continue;
-          }
-          const d = byName.get(normalizeProvince(r.name));
-          if (!d || (d.portions <= 0 && !d.locations)) continue;
-          const [tx, ty] = svgToTex(r.cx, r.cy);
-          next.push({
-            key: r.id,
-            kind: "province",
-            text: d.province,
-            detail: `${d.portions.toLocaleString("vi-VN")} suất${d.locations ? ` · ${d.locations} điểm bán` : ""}`,
-            pos: toWorld(tx, ty, 0.12),
-          });
-        }
-        setLabels(next);
+      for (const loc of vnMap.locations) {
+        const isIsland = loc.id === "hoangsa" || loc.id === "truongsa";
+        const d = isIsland ? undefined : byName.get(normalizeProvince(loc.name));
+        const served = !!d && (d.portions > 0 || !!d.locations);
+        const t = served ? Math.sqrt(d!.portions / maxPortions) : 0;
+        const height = isIsland ? 3 : BASE_H + (served ? 6 + MAX_RISE * t : 0);
 
-        const resize = () => {
-          if (!host.clientWidth || !host.clientHeight) return;
-          const w = host.clientWidth;
-          const h = host.clientHeight;
-          renderer!.setSize(w, h, false);
-          camera.aspect = w / h;
-          camera.updateProjectionMatrix();
-          fitCamera(camera.aspect);
-          controls.maxDistance = Math.max(30, camera.position.distanceTo(target) * 1.3);
-        };
-        resize();
-        const ro = new ResizeObserver(resize);
-        ro.observe(host);
-        cleanups.push(() => ro.disconnect());
-
-        const v = new THREE.Vector3();
-        const tick = () => {
-          controls.update();
-          renderer!.render(scene, camera);
-          const w = host.clientWidth;
-          const h = host.clientHeight;
-          for (const l of next) {
-            const el = labelRefs.current.get(l.key);
-            if (!el) continue;
-            v.copy(l.pos).project(camera);
-            const visible = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
-            el.style.opacity = visible ? "1" : "0";
-            el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
-          }
-          raf = requestAnimationFrame(tick);
-        };
-        tick();
-        cleanups.push(() => {
-          controls.dispose();
-          geo.dispose();
-          mat.dispose();
-          colorTex.dispose();
-          dispTex.dispose();
+        const parsed = loader.parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${loc.path}"/></svg>`);
+        const shapes = parsed.paths.flatMap((p) => SVGLoader.createShapes(p));
+        if (!shapes.length) continue;
+        const geo = new THREE.ExtrudeGeometry(shapes, {
+          depth: height,
+          bevelEnabled: !isIsland,
+          bevelThickness: 0.8,
+          bevelSize: 0.5,
+          bevelSegments: 2,
+          curveSegments: 4,
         });
-      } catch (err) {
-        console.error("terrain 3d error:", err);
-        if (!disposed) setFailed(true);
+        const top = served ? COLOR.servedLow.clone().lerp(COLOR.served, t) : isIsland ? COLOR.island : COLOR.land;
+        const mat = new THREE.MeshLambertMaterial({ color: top, side: THREE.DoubleSide });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.castShadow = !isIsland;
+        mesh.receiveShadow = true;
+        map.add(mesh);
+        // Duong ranh tinh: canh tren + cac goc, mau dam hon mat khoi mot chut.
+        const edges = new THREE.LineSegments(
+          new THREE.EdgesGeometry(geo, 35),
+          new THREE.LineBasicMaterial({ color: served ? COLOR.servedEdge : COLOR.landEdge, transparent: true, opacity: 0.7 }),
+        );
+        map.add(edges);
+        disposables.push(geo, mat, edges.geometry, edges.material as THREE.Material);
+
+        geo.computeBoundingBox();
+        const bb = geo.boundingBox!;
+        const cx = (bb.min.x + bb.max.x) / 2;
+        const cy = (bb.min.y + bb.max.y) / 2;
+        if (isIsland || served) anchors.set(loc.id, toWorld(cx, cy, height + (isIsland ? 2 : 1)));
       }
-    })();
+
+      // Camera: huong nhin co dinh tu phia nam-dong nam, khoang cach theo ti le khung.
+      const target = toWorld(view.target[0], view.target[1], 0);
+      const viewDir = new THREE.Vector3(1.2, 15.5, 12.5);
+      const baseDist = viewDir.length();
+      viewDir.normalize();
+      const fitCamera = (aspect: number) => {
+        const dist = baseDist * Math.min(3, Math.max(0.7, view.fit / aspect));
+        camera.position.copy(target).addScaledVector(viewDir, dist);
+      };
+      fitCamera(1.6);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.copy(target);
+      controls.enableDamping = true;
+      controls.enablePan = false;
+      controls.enableZoom = zoomable;
+      controls.minPolarAngle = 0.2;
+      controls.maxPolarAngle = 1.1;
+      if (window.matchMedia("(pointer: coarse)").matches) {
+        // Man hinh cam ung: tat xoay de vuot ngon tay van cuon duoc trang.
+        controls.enabled = false;
+        renderer.domElement.style.touchAction = "auto";
+        host.classList.add("is-static");
+      }
+      controls.update();
+
+      const resize = () => {
+        const w = host.clientWidth;
+        const h = host.clientHeight;
+        if (!w || !h) return;
+        renderer!.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        fitCamera(camera.aspect);
+        controls!.minDistance = camera.position.distanceTo(target) * 0.6;
+        controls!.maxDistance = camera.position.distanceTo(target) * 1.4;
+      };
+      resize();
+      ro = new ResizeObserver(resize);
+      ro.observe(host);
+
+      const v = new THREE.Vector3();
+      const GAP = narrow ? 34 : 42; // khoang cach doc toi thieu giua 2 nhan
+      const LABEL_W = narrow ? 150 : 190;
+      const tick = () => {
+        controls!.update();
+        renderer!.render(scene, camera);
+        const w = host.clientWidth;
+        const h = host.clientHeight;
+        const toScreen = (p: THREE.Vector3) => {
+          v.copy(p).project(camera);
+          return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, ok: v.z < 1 };
+        };
+        // Nhan tinh: xep thanh 1 cot ngoai bien, ben phai diem xa nhat ve phia dong.
+        const pts = callouts
+          .filter((c) => anchors.has(c.key))
+          .map((c) => ({ c, ...toScreen(anchors.get(c.key)!) }))
+          .sort((a, b) => a.y - b.y);
+        const colX = Math.min(w - LABEL_W, Math.max(...pts.map((p) => p.x)) + (narrow ? 26 : 44));
+        let lastY = -Infinity;
+        for (const p of pts) {
+          const y = Math.max(p.y, lastY + GAP);
+          lastY = y;
+          const el = calloutRefs.current.get(p.c.key);
+          const line = lineRefs.current.get(p.c.key);
+          if (el) {
+            el.style.opacity = p.ok ? "1" : "0";
+            el.style.transform = `translate(${colX + 8}px, ${y}px)`;
+          }
+          if (line) line.setAttribute("points", `${p.x},${p.y} ${colX - 10},${y} ${colX + 2},${y}`);
+        }
+        for (const il of ISLANDS) {
+          const el = islandRefs.current.get(il.key);
+          const a = anchors.get(il.key);
+          if (!el || !a) continue;
+          const s = toScreen(a);
+          el.style.opacity = s.ok ? "1" : "0";
+          el.style.transform = `translate(${s.x}px, ${s.y}px)`;
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (err) {
+      console.error("terrain 3d error:", err);
+      queueMicrotask(() => setFailed(true)); // loi WebGL chi biet duoc luc chay
+
+    }
 
     return () => {
-      disposed = true;
       cancelAnimationFrame(raf);
-      cleanups.forEach((f) => f());
+      ro?.disconnect();
+      controls?.dispose();
+      disposables.forEach((d) => d.dispose());
       if (renderer) {
         renderer.dispose();
         renderer.domElement.remove();
       }
     };
-  }, [data, zoomable, wideView, narrowView]);
+  }, [data, callouts, zoomable, wideView, narrowView]);
 
   return (
-    <div ref={hostRef} className={`terrain3d ${className}`} aria-label="Bản đồ địa hình 3D Việt Nam, gồm quần đảo Hoàng Sa và Trường Sa" role="img">
+    <div
+      ref={hostRef}
+      className={`terrain3d ${className}`}
+      role="img"
+      aria-label="Bản đồ 3D Việt Nam, gồm quần đảo Hoàng Sa và Trường Sa; tỉnh có điểm bán được dựng cao theo số suất"
+    >
       {failed && (fallback ?? <p className="terrain3d-fail">Trình duyệt không hỗ trợ bản đồ 3D.</p>)}
-      {labels.map((l) => (
+      <svg className="terrain3d-lines" aria-hidden="true">
+        {callouts.map((c) => (
+          <polyline
+            key={c.key}
+            ref={(el) => {
+              if (el) lineRefs.current.set(c.key, el);
+            }}
+          />
+        ))}
+      </svg>
+      {callouts.map((c) => (
+        <span
+          key={c.key}
+          ref={(el) => {
+            if (el) calloutRefs.current.set(c.key, el);
+          }}
+          className="terrain3d-callout"
+        >
+          <b>{c.name}</b>
+          <small>{c.detail}</small>
+        </span>
+      ))}
+      {ISLANDS.map((l) => (
         <span
           key={l.key}
           ref={(el) => {
-            if (el) labelRefs.current.set(l.key, el);
+            if (el) islandRefs.current.set(l.key, el);
           }}
-          className={`terrain3d-label is-${l.kind}`}
+          className="terrain3d-island"
         >
-          {l.kind === "province" && <i aria-hidden="true" />}
-          {l.detail ? (
-            <span className="terrain3d-label-text">
-              <b>{l.text}</b>
-              <small>{l.detail}</small>
-            </span>
-          ) : (
-            l.text
-          )}
+          <span className="q-long">Quần đảo </span>
+          <span className="q-short">QĐ. </span>
+          {l.name}
         </span>
       ))}
     </div>

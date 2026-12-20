@@ -7,10 +7,10 @@ import type { PublicOverview } from "@/lib/publicOverview";
 // three.js chi tai o trinh duyet (WebGL), khong render phia server.
 const VietnamTerrain3D = dynamic(() => import("@/components/VietnamTerrain3D"), { ssr: false });
 
-// Ban do phu kin nua trai: lech camera de Viet Nam + 2 quan dao nam lech phai/xuong duoi,
-// chua cho so lon o tren. So suat tung tinh nam ngay tren nhan cua tinh.
-const MAP_VIEW = { target: [1190, 1290] as [number, number], fit: 1.36 };
-const MAP_VIEW_NARROW = { target: [1720, 1880] as [number, number], fit: 1.02 };
+// Ban do phu toan man hinh: lech camera de Viet Nam + 2 quan dao nam o phan giua-trai,
+// chua cho logo + so lon (goc tren trai) va o dang nhap (ben phai).
+const MAP_VIEW = { target: [660, 330] as [number, number], fit: 3.4 };
+const MAP_VIEW_NARROW = { target: [400, 470] as [number, number], fit: 1.55 };
 
 function vnDate(iso: string) {
   const [y, m, d] = iso.split("-");
@@ -57,6 +57,15 @@ export default function PublicPresence({ data }: { data: PublicOverview | null }
         />
       </div>
 
+      <ul className="presence-list" aria-label="Suất ăn theo tỉnh thành">
+        {provinces.map((p) => (
+          <li key={p.province}>
+            <b>{p.province}</b>
+            <span>{n(p.locations)} điểm bán</span>
+            <span className="mono">{n(p.portions)} suất</span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
