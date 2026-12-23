@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { serviceRpc, serviceSelect } from "@/lib/supabaseServer";
 import { vnToday } from "@/lib/vnTime";
+import { CARD_MEALS_PER_MONTH, provinceOfMemberCode, TEST_MEMBER_CODES } from "@/lib/memberCards";
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
 
@@ -9,11 +10,14 @@ const UNASSIGNED_PROVINCE = "Chưa phân loại";
 const ALERT_RECENT_DAYS = 30;
 
 // Gia mac dinh toan quy, dung khi 1 diem ban chua duoc admin nhap gia rieng
-// (locations.meal_unit_price_vnd is null). Gia nay chi nam o bien moi truong
-// cua Next.js nen phep nhan tien lam o day, khong dua vao DB.
+// (locations.meal_unit_price_vnd is null). Dat qua bien moi truong
+// MEAL_UNIT_PRICE_VND; thieu bien thi dung 30.000d (quy chot 12/2026).
+// Phep nhan tien lam o server, khong dua vao DB.
+const FALLBACK_UNIT_PRICE_VND = 30_000;
 function defaultUnitPriceVnd(): number {
-  const raw = Number(process.env.MEAL_UNIT_PRICE_VND);
-  return Number.isFinite(raw) && raw >= 0 ? raw : 0;
+  const env = process.env.MEAL_UNIT_PRICE_VND;
+  const raw = Number(env);
+  return env && Number.isFinite(raw) && raw >= 0 ? raw : FALLBACK_UNIT_PRICE_VND;
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -250,7 +254,7 @@ export async function GET(request: NextRequest) {
   const defaultUnitPrice = defaultUnitPriceVnd();
 
   try {
-    const [overview, manualRows, casualRows] = await Promise.all([
+    const [overview, manualRows, casualRows, memberRows] = await Promise.all([
       serviceRpc<DashboardOverview>("dashboard_overview_v2", { p_month: monthKey }),
       serviceSelect<ManualRow[]>(
         "manual_location_totals",
@@ -267,6 +271,8 @@ export async function GET(request: NextRequest) {
             ].join("&")
           )
         : Promise.resolve([] as CasualRow[]),
+      // The thanh vien dang co trong tab "Thanh Vien" (is_active), chi lay ma the.
+      serviceSelect<{ code: string }[]>("members", "select=code&is_active=eq.true&limit=20000"),
     ]);
 
     // --- Canh bao vang lai theo dau hieu (xem detectAlerts) ---------------------
@@ -371,6 +377,34 @@ export async function GET(request: NextRequest) {
       }))
       .sort((a, b) => b.portions - a.portions);
 
+    // --- The thanh vien theo tinh + chi phi du tinh thang hien tai --------------
+    // So the = thanh vien dang hoat dong, bo the test; tinh suy ra tu tien to ma
+    // the (SG, GL, DN, NT). Du tinh = so the x 10 suat x gia mac dinh.
+    const cardsByProvince = new Map<string, number>();
+    let cardTotal = 0;
+    for (const m of memberRows) {
+      if (TEST_MEMBER_CODES.has(m.code)) continue;
+      const prov = provinceOfMemberCode(m.code) ?? UNASSIGNED_PROVINCE;
+      cardsByProvince.set(prov, (cardsByProvince.get(prov) ?? 0) + 1);
+      cardTotal += 1;
+    }
+    // Tinh co diem ban nhung chua co the nao (vd Nghe An) van hien voi 0 the.
+    for (const p of provinces) {
+      if (p.province !== UNASSIGNED_PROVINCE && !cardsByProvince.has(p.province)) cardsByProvince.set(p.province, 0);
+    }
+    const perCard = CARD_MEALS_PER_MONTH * defaultUnitPrice;
+    const [curY, curM] = today.slice(0, 7).split("-");
+    const cards = {
+      total: cardTotal,
+      mealsPerCard: CARD_MEALS_PER_MONTH,
+      unitPrice: defaultUnitPrice,
+      forecastLabel: `Tháng ${Number(curM)}/${curY}`,
+      forecastAmount: cardTotal * perCard,
+      byProvince: Array.from(cardsByProvince, ([province, n]) => ({ province, cards: n, forecastAmount: n * perCard })).sort(
+        (a, b) => b.cards - a.cards
+      ),
+    };
+
     // Ngay quy bat dau hoat dong = ngay co suat an dau tien o bat ky diem nao.
     const firstDays = overview.locations.map((l) => l.first_day).filter((d): d is string => !!d).sort();
     const projectStart = firstDays[0] ?? null;
@@ -390,6 +424,7 @@ export async function GET(request: NextRequest) {
       fundCumulative,
       manualTotal: { portions: manualPortions, amount: manualAmount, entries: manualRows.length },
       provinces,
+      cards,
       alerts: {
         from: alertFrom,
         to: alertTo,

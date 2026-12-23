@@ -61,6 +61,14 @@ type OverviewState = {
   manualTotal: { portions: number; amount: number; entries: number };
   provinces: ProvinceRow[];
   alerts: { from: string; to: string; items: AlertItem[] };
+  cards: {
+    total: number;
+    mealsPerCard: number;
+    unitPrice: number;
+    forecastLabel: string;
+    forecastAmount: number;
+    byProvince: { province: string; cards: number; forecastAmount: number }[];
+  };
 };
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
@@ -445,6 +453,8 @@ export default function OverviewPanel() {
             </article>
           </section>
 
+          <MemberCards cards={state.cards} selectedProvince={selectedProvince} />
+
           <article className="card" style={{ marginTop: 20 }}>
             <div className="card-top">
               <p className="card-title">Cảnh báo suất vãng lai</p>
@@ -565,4 +575,54 @@ function DailyBars({ daily, spikes, from, to }: { daily: number[]; spikes: numbe
 function roundTopBar(x: number, y: number, w: number, h: number, r: number) {
   const rr = Math.min(r, w / 2, h);
   return `M${x},${y + h}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${y + h}Z`;
+}
+
+/** So the thanh vien theo tinh + chi phi du tinh thang hien tai (so the x suat/the x don gia). */
+function MemberCards({ cards, selectedProvince }: { cards: OverviewState["cards"]; selectedProvince: string | null }) {
+  const max = Math.max(1, ...cards.byProvince.map((p) => p.cards));
+  const n = (v: number) => v.toLocaleString("vi-VN");
+  return (
+    <article className="card" style={{ marginTop: 20 }} aria-label="Thẻ thành viên">
+      <div className="card-top">
+        <p className="card-title">Thẻ thành viên</p>
+        <span className="card-tag">Thẻ đang dùng, không tính thẻ test</span>
+      </div>
+      <div className="cd-grid">
+        <div className="cd-sum">
+          <p className="cd-total mono">{n(cards.total)}</p>
+          <p className="cd-total-label">thẻ đã làm</p>
+          <div className="cd-forecast">
+            <p className="cd-fc-label">Chi phí dự tính {cards.forecastLabel.toLowerCase()}</p>
+            <p className="cd-fc-value mono">{formatVnd(cards.forecastAmount)}</p>
+            <p className="cd-fc-formula mono">
+              {n(cards.total)} thẻ × {cards.mealsPerCard} suất × {formatVnd(cards.unitPrice)}
+            </p>
+          </div>
+        </div>
+        <table className="cd-table">
+          <thead>
+            <tr>
+              <th>Tỉnh</th>
+              <th className="num">Số thẻ</th>
+              <th className="num">Dự tính {cards.forecastLabel.toLowerCase()}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cards.byProvince.map((p) => (
+              <tr key={p.province} className={selectedProvince === p.province ? "is-sel" : undefined}>
+                <td>
+                  <span className="cd-prov">{p.province}</span>
+                  <span className="cd-bar" aria-hidden="true">
+                    <span style={{ width: `${(p.cards / max) * 100}%` }} />
+                  </span>
+                </td>
+                <td className="num mono strong">{p.cards > 0 ? n(p.cards) : "–"}</td>
+                <td className="num mono">{p.cards > 0 ? formatVnd(p.forecastAmount) : "–"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
+  );
 }
