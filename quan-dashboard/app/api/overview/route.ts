@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { serviceRpc, serviceSelect } from "@/lib/supabaseServer";
 import { vnToday } from "@/lib/vnTime";
-import { CARD_MEALS_PER_MONTH, provinceOfMemberCode, TEST_MEMBER_CODES } from "@/lib/memberCards";
+import { CARD_MEALS_PER_MONTH, isTacVienCode, provinceOfMemberCode, TEST_MEMBER_CODES } from "@/lib/memberCards";
 
 const UNASSIGNED_PROVINCE = "Chưa phân loại";
 
@@ -326,6 +326,8 @@ export async function GET(request: NextRequest) {
       const b = bucketOf(loc.province?.trim() || UNASSIGNED_PROVINCE);
       addTo(b.month, month);
       addTo(b.cumulative, cumulative);
+      // Tac vien (ma TV...) khong phai diem ban: suat (neu co) van vao tong, nhung khong liet ke/dem.
+      if (isTacVienCode(loc.code)) continue;
       const level = alertLevelByCode.get(loc.code) ?? null;
       const flagged = level !== null;
       b.anomalyFlag ||= flagged;
@@ -409,7 +411,9 @@ export async function GET(request: NextRequest) {
     const firstDays = overview.locations.map((l) => l.first_day).filter((d): d is string => !!d).sort();
     const projectStart = firstDays[0] ?? null;
     const servedLocations =
-      overview.locations.filter((l) => Number(l.cumulative_meal) + Number(l.cumulative_casual) > 0).length +
+      overview.locations.filter(
+        (l) => !isTacVienCode(l.code) && Number(l.cumulative_meal) + Number(l.cumulative_casual) > 0
+      ).length +
       manualRows.filter((m) => m.portions > 0).length;
 
     return NextResponse.json({

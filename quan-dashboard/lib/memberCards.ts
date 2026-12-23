@@ -27,3 +27,8 @@ const PREFIX_PROVINCE: Record<string, string> = {
 export function provinceOfMemberCode(code: string): string | null {
   return PREFIX_PROVINCE[code.slice(0, 2).toUpperCase()] ?? null;
 }
+
+/** Ma diem "TV..." la tac vien (quy xac nhan 24/12/2026), khong tinh la diem ban. */
+export function isTacVienCode(locationCode: string): boolean {
+  return /^TV/i.test(locationCode);
+}
