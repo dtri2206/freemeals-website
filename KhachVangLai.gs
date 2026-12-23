@@ -25,7 +25,28 @@ var CASUAL_SIGNUPS_TABLE = "casual_meal_signups";
  * Tab "Khach An": A=Ho ten, B=SDT, C=Ten quan, D=Trang thai (bo qua), E=Thoi gian.
  * Khong co "_" cuoi ten de con chay tay tu danh sach ham trong trinh soan thao.
  */
+// Chi gui cac dong moi: nho moc thoi gian dang ky lon nhat da gui (Script
+// properties). Lan sau chi gui dong co "Thoi gian" > moc - 1 ngay (de du phong
+// dong bi chen tre / lech gio); dong trung da co se bi Supabase bo qua theo
+// signup_key nhu cu. Chay syncCasualMealSignupsAll() de gui lai toan bo.
+var CASUAL_SYNCED_UNTIL_KEY = "CASUAL_SYNCED_UNTIL";
+var CASUAL_RESEND_MARGIN_MS = 24 * 60 * 60 * 1000;
+
 function syncCasualMealSignups() {
+  return syncCasualMealSignups_(false);
+}
+
+/** Gui lai toan bo tab "Khach An" (vd sau khi sua/chen tay dong cu). */
+function syncCasualMealSignupsAll() {
+  return syncCasualMealSignups_(true);
+}
+
+function syncCasualMealSignups_(full) {
+  var props = PropertiesService.getScriptProperties();
+  var syncedUntil = full ? 0 : Number(props.getProperty(CASUAL_SYNCED_UNTIL_KEY) || 0);
+  var cutoff = syncedUntil > 0 ? syncedUntil - CASUAL_RESEND_MARGIN_MS : 0;
+  var maxSent = syncedUntil;
+
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Khách Ăn");
   if (!sheet) throw new Error('Khong tim thay tab "Khách Ăn".');
   var values = sheet.getDataRange().getValues();
@@ -44,19 +65,21 @@ function syncCasualMealSignups() {
     var fullName = String(values[i][0] || "").trim();
     if (!fullName) continue;
 
-    var locationName = String(values[i][2] || "").trim();
-    var code = codeByName[locationName];
-    if (!code) {
-      skippedNoLocation.push({ row: i + 1, location: locationName });
-      continue;
-    }
-
     // "Thoi gian" trong Sheet trong/sai dinh dang se lam new Date() ra
     // Invalid Date -- toISOString() tren gia tri do nem loi va lam hong ca
     // lot dong bo, nen phai kiem tra truoc va bo qua rieng dong do.
     var registeredAt = new Date(values[i][4]);
     if (isNaN(registeredAt.getTime())) {
       skippedBadTime.push({ row: i + 1 });
+      continue;
+    }
+    // Dong cu (da gui o cac lan truoc) -> bo qua, khong gui lai.
+    if (registeredAt.getTime() <= cutoff) continue;
+
+    var locationName = String(values[i][2] || "").trim();
+    var code = codeByName[locationName];
+    if (!code) {
+      skippedNoLocation.push({ row: i + 1, location: locationName });
       continue;
     }
 
@@ -79,6 +102,7 @@ function syncCasualMealSignups() {
       location_code: code,
       registered_at: registeredAt.toISOString()
     });
+    if (registeredAt.getTime() > maxSent) maxSent = registeredAt.getTime();
   }
 
   if (records.length > 0) {
@@ -89,8 +113,12 @@ function syncCasualMealSignups() {
       { "Prefer": "resolution=ignore-duplicates,return=minimal" }
     );
   }
+  // Chi cap nhat moc SAU KHI gui thanh cong (supabaseFetch_ nem loi neu that bai).
+  if (maxSent > syncedUntil) props.setProperty(CASUAL_SYNCED_UNTIL_KEY, String(maxSent));
 
   var result = {
+    full: full,
+    sentFrom: cutoff ? new Date(cutoff).toISOString() : "(tat ca)",
     synced: records.length,
     skippedNoLocation: skippedNoLocation,
     skippedBadTime: skippedBadTime,
